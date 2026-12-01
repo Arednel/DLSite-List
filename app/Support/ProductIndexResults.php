@@ -20,6 +20,8 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Random\Engine\Mt19937;
+use Random\Randomizer;
 
 final class ProductIndexResults
 {
@@ -87,7 +89,6 @@ final class ProductIndexResults
             $ratingScale,
             $metadataLanguage,
         );
-        $query = $this->applySqlSorting($query, $filters->sorts(), $ratingScale);
         $metadataLanguage ??= Option::effectiveDlsiteMetadataLanguage()->value;
 
         if ($metadataLanguage !== DlsiteLanguage::Japanese->value) {
@@ -99,6 +100,45 @@ final class ProductIndexResults
                 ], 'description');
             }
         }
+
+        $seed = $filters->randomOrderSeed;
+        if ($seed !== null) {
+            $ordered = (clone $query)->reorder('products.id');
+            if ($perPage === Option::INDEX_PER_PAGE_UNLIMITED) {
+                return new EloquentCollection($this->seededRandomOrder($ordered->get()->all(), $seed));
+            }
+
+            $ids = $ordered->select('products.id')->pluck('products.id')->all();
+            $randomOrderIds = $this->seededRandomOrder($ids, $seed);
+            $perPage = (int) $perPage;
+            $page = LengthAwarePaginator::resolveCurrentPage();
+            $pageIds = collect($randomOrderIds)
+                ->forPage($page, $perPage)
+                ->values()
+                ->all();
+            $products = $query->getModel()->newCollection();
+            foreach (array_chunk($pageIds, 1000) as $batch) {
+                $byId = (clone $query)->whereKey($batch)->get()->getDictionary();
+                foreach ($batch as $id) {
+                    if (isset($byId[$id])) {
+                        $products->push($byId[$id]);
+                    }
+                }
+            }
+
+            return new LengthAwarePaginator(
+                $products,
+                count($randomOrderIds),
+                $perPage,
+                $page,
+                [
+                    'path' => LengthAwarePaginator::resolveCurrentPath(),
+                    'pageName' => 'page',
+                ],
+            );
+        }
+
+        $query = $this->applySqlSorting($query, $filters->sorts(), $ratingScale);
 
         return $perPage === Option::INDEX_PER_PAGE_UNLIMITED
             ? $query->get()
@@ -132,6 +172,10 @@ final class ProductIndexResults
             return $this->containsProduct($filters, $product, $ratingScale, $descriptionSearchColumns, $searchTags, $metadataLanguage);
         }
 
+        if ($filters->randomOrderSeed !== null) {
+            return $this->pageForProduct($filters, $product, $perPage, $ratingScale, $descriptionSearchColumns, $searchTags, $metadataLanguage) === max(1, $page);
+        }
+
         return $this->applySqlSorting($this->filteredQuery($filters, null, $descriptionSearchColumns, $searchTags, $ratingScale, $metadataLanguage), $filters->sorts(), $ratingScale)
             ->forPage(max(1, $page), max(1, (int) $perPage))
             ->pluck('id')
@@ -151,9 +195,14 @@ final class ProductIndexResults
             return null;
         }
 
-        $position = $this->applySqlSorting($this->filteredQuery($filters, null, $descriptionSearchColumns, $searchTags, $ratingScale, $metadataLanguage), $filters->sorts(), $ratingScale)
-            ->pluck('id')
-            ->search((string) $product->getKey(), true);
+        $query = $this->filteredQuery($filters, null, $descriptionSearchColumns, $searchTags, $ratingScale, $metadataLanguage);
+        if ($filters->randomOrderSeed !== null) {
+            $ids = $query->reorder('products.id')->pluck('id')->all();
+            $ids = $this->seededRandomOrder($ids, $filters->randomOrderSeed);
+        } else {
+            $ids = $this->applySqlSorting($query, $filters->sorts(), $ratingScale)->pluck('id')->all();
+        }
+        $position = array_search((string) $product->getKey(), $ids, true);
 
         return $position === false
             ? null
@@ -548,6 +597,11 @@ final class ProductIndexResults
         });
     }
 
+    private function seededRandomOrder(array $items, int $seed): array
+    {
+        return (new Randomizer(new Mt19937($seed)))->shuffleArray($items);
+    }
+
     /**
      * @param  list<ProductIndexSort>  $sorts
      */
@@ -556,20 +610,22 @@ final class ProductIndexResults
         $codeDirection = null;
 
         foreach ($sorts as $sort) {
+            $direction = $sort->direction->value;
+
             if ($sort->field === ProductIndexSortField::Code) {
-                $codeDirection = $sort->direction->value;
+                $codeDirection = $direction;
             }
 
             if ($sort->field === ProductIndexSortField::DLSiteRating) {
-                $this->orderByNullableColumn($query, $ratingScale->dlsiteColumn(), $sort->direction->value);
+                $this->orderByNullableColumn($query, $ratingScale->dlsiteColumn(), $direction);
                 continue;
             }
 
-            if ($this->orderBySpecialSortField($query, $sort->field, $sort->direction->value)) {
+            if ($this->orderBySpecialSortField($query, $sort->field, $direction)) {
                 continue;
             }
 
-            $this->orderByNullableColumn($query, $sort->field->sqlColumn(), $sort->direction->value);
+            $this->orderByNullableColumn($query, $sort->field->sqlColumn(), $direction);
         }
 
         if ($codeDirection === null) {

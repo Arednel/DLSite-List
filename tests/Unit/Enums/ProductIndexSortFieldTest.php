@@ -78,6 +78,7 @@ class ProductIndexSortFieldTest extends TestCase
             ProductIndexSortField::Illustration->value,
             ProductIndexSortField::VoiceActor->value,
             ProductIndexSortField::Author->value,
+            ProductIndexSortField::RandomOrder->value,
         ], array_column(ProductIndexSortField::normalizeLayout(null), 'field'));
 
         $visibleOptions = ProductIndexSortField::optionsFromLayout(ProductIndexSortField::normalizeLayout(null));
@@ -91,6 +92,7 @@ class ProductIndexSortFieldTest extends TestCase
         $this->assertArrayNotHasKey(ProductIndexSortField::DLSiteRatingCount->value, $visibleOptions);
         $this->assertArrayNotHasKey(ProductIndexSortField::Circle->value, $visibleOptions);
         $this->assertArrayNotHasKey(ProductIndexSortField::MakerNames->value, $visibleOptions);
+        $this->assertArrayNotHasKey(ProductIndexSortField::RandomOrder->value, $visibleOptions);
     }
 
     public function test_it_normalizes_sort_dropdown_layout_order_and_visibility(): void
@@ -128,10 +130,36 @@ class ProductIndexSortFieldTest extends TestCase
             ProductIndexSortField::Illustration->value,
             ProductIndexSortField::VoiceActor->value,
             ProductIndexSortField::Author->value,
+            ProductIndexSortField::RandomOrder->value,
         ], array_column($layout, 'field'));
         $this->assertFalse($layout[0]['visible']);
         $this->assertTrue($layout[1]['visible']);
         $this->assertSame('Series', $layout[0]['label']);
+    }
+
+    public function test_random_order_is_hidden_by_default_and_can_be_enabled_in_the_sort_menu(): void
+    {
+        $layout = ProductIndexSortField::normalizeLayout([
+            ['field' => ProductIndexSortField::Code->value, 'visible' => true],
+            ['field' => ProductIndexSortField::Score->value, 'visible' => false],
+        ]);
+
+        $randomOrder = collect($layout)->firstWhere('field', ProductIndexSortField::RandomOrder->value);
+
+        $this->assertSame(ProductIndexSortField::RandomOrder->value, $layout[array_key_last($layout)]['field']);
+        $this->assertSame([
+            'field' => ProductIndexSortField::RandomOrder->value,
+            'label' => 'Random Order',
+            'visible' => false,
+        ], $randomOrder);
+
+        $visibleLayout = ProductIndexSortField::normalizeLayout([
+            ['field' => ProductIndexSortField::RandomOrder->value, 'visible' => true],
+        ]);
+        $this->assertSame(
+            'Random Order',
+            ProductIndexSortField::optionsFromLayout($visibleLayout)[ProductIndexSortField::RandomOrder->value],
+        );
     }
 
     public function test_it_exposes_visible_options_from_sort_dropdown_layout(): void
@@ -171,6 +199,7 @@ class ProductIndexSortFieldTest extends TestCase
             ['field' => ProductIndexSortField::Illustration->value, 'visible' => false],
             ['field' => ProductIndexSortField::VoiceActor->value, 'visible' => false],
             ['field' => ProductIndexSortField::Author->value, 'visible' => false],
+            ['field' => ProductIndexSortField::RandomOrder->value, 'visible' => false],
         ], ProductIndexSortField::storageLayout($layout));
     }
 }

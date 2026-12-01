@@ -51,16 +51,18 @@
                     wire:model="draft.sort_first_field" x-ref="primarySortSelect"
                     x-on:change="setPrimarySort($event.target.value)">
                     <x-index.sort-direction-group name="sort_first_direction" :options="$filterOptions['sort_directions']"
-                        wire:model="draft.sort_first_direction" x-bind:disabled="primarySort === ''" />
+                        wire:model="draft.sort_first_direction"
+                        x-bind:disabled="primarySort === '' || primarySort === 'random_order'" />
                 </x-index.filter-select>
 
                 <x-index.filter-select id="sort_second_field" name="sort_second_field" label="Secondary"
-                    group-class="sort-widget second" :options="$filterOptions['sort_fields']" placeholder="None"
+                    group-class="sort-widget second" :options="$filterOptions['secondary_sort_fields']" placeholder="None"
                     wire:model="draft.sort_second_field" x-ref="secondarySortSelect"
-                    x-on:change="setSecondarySort($event.target.value)" x-bind:disabled="primarySort === ''">
+                    x-on:change="setSecondarySort($event.target.value)"
+                    x-bind:disabled="primarySort === '' || primarySort === 'random_order'">
                     <x-index.sort-direction-group name="sort_second_direction" :options="$filterOptions['sort_directions']"
                         wire:model="draft.sort_second_direction"
-                        x-bind:disabled="primarySort === '' || secondarySort === ''" />
+                        x-bind:disabled="primarySort === '' || primarySort === 'random_order' || secondarySort === ''" />
                 </x-index.filter-select>
 
                 <div class="advanced-options-actions">

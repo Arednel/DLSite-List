@@ -715,6 +715,8 @@ class OptionMetadataSettingsTest extends TestCase
         $this->assertFalse(collect($defaults->indexSortFieldLayout)->firstWhere('field', ProductIndexSortField::Publisher->value)['visible']);
         $this->assertFalse(collect($defaults->indexSortFieldLayout)->firstWhere('field', ProductIndexSortField::Brand->value)['visible']);
         $this->assertFalse(collect($defaults->indexSortFieldLayout)->firstWhere('field', ProductIndexSortField::MakerNames->value)['visible']);
+        $this->assertFalse(collect($defaults->indexSortFieldLayout)->firstWhere('field', ProductIndexSortField::RandomOrder->value)['visible']);
+        $this->assertSame(ProductIndexSortField::RandomOrder->value, $defaults->indexSortFieldLayout[array_key_last($defaults->indexSortFieldLayout)]['field']);
         $this->assertSame(ProductField::Image->value, $defaults->indexColumns[0]['field']);
         $this->assertSame(ProductField::Edit->value, $defaults->indexColumns[array_key_last($defaults->indexColumns)]['field']);
         $this->assertContains(ProductField::Title->value, $defaults->visibleIndexFields);
@@ -936,6 +938,8 @@ class OptionMetadataSettingsTest extends TestCase
         $this->assertFalse(collect($layout)->firstWhere('field', ProductIndexSortField::UpdatedAt->value)['visible']);
         $this->assertFalse(collect($layout)->firstWhere('field', ProductIndexSortField::ProductFormat->value)['visible']);
         $this->assertFalse(collect($layout)->firstWhere('field', ProductIndexSortField::Author->value)['visible']);
+        $this->assertFalse(collect($layout)->firstWhere('field', ProductIndexSortField::RandomOrder->value)['visible']);
+        $this->assertSame(ProductIndexSortField::RandomOrder->value, $layout[array_key_last($layout)]['field']);
 
         $storedLayout = json_decode(
             DB::table('options')->where('key', Option::INDEX_SORT_FIELD_LAYOUT)->value('value'),
@@ -953,6 +957,7 @@ class OptionMetadataSettingsTest extends TestCase
         $this->assertSame(ProductIndexSortField::Code->value, Option::indexSortFieldLayout()[0]['field']);
         $this->assertTrue(Option::indexSortFieldLayout()[0]['visible']);
         $this->assertFalse(collect(Option::indexSortFieldLayout())->firstWhere('field', ProductIndexSortField::UpdatedAt->value)['visible']);
+        $this->assertFalse(collect(Option::indexSortFieldLayout())->firstWhere('field', ProductIndexSortField::RandomOrder->value)['visible']);
     }
 
     public function test_index_table_width_normalizes_invalid_custom_values(): void
@@ -1065,6 +1070,7 @@ class OptionMetadataSettingsTest extends TestCase
             ProductIndexSortField::Illustration->value,
             ProductIndexSortField::VoiceActor->value,
             ProductIndexSortField::Author->value,
+            ProductIndexSortField::RandomOrder->value,
         ]));
     }
 }

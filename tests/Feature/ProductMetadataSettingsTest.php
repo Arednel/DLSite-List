@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\AutocompleteOrder;
 use App\Enums\ContentFocus;
 use App\Enums\ProductField;
+use App\Enums\ProductIndexSortField;
 use App\Enums\RatingScale;
 use App\Enums\RatingVisualStyle;
 use App\Enums\UiLanguage;
@@ -717,6 +718,7 @@ class ProductMetadataSettingsTest extends TestCase
             ['index', ProductField::Edit->value, 'Shows the Edit action for each work.'],
             ['filter', ProductField::MakerNames->value, 'Searches Circle, Publisher, and Brand together.'],
             ['sort', ProductField::MakerNames->value, 'Sorts by the first available name: Circle, then Publisher, then Brand.'],
+            ['sort', ProductIndexSortField::RandomOrder->value, 'Sorts matching works in a random order after applying filters.'],
             ['index', ProductField::UpdatedAt->value, 'Shows when the work was last updated in your library.'],
             ['filter', ProductField::UpdatedAt->value, 'Filters by when the work was last updated in your library.'],
             ['sort', ProductField::UpdatedAt->value, 'Sorts by when the work was last updated in your library.'],
@@ -730,9 +732,15 @@ class ProductMetadataSettingsTest extends TestCase
         $this->assertNull($component->fieldLayoutHelp('filter', ProductField::Notes->value));
         $this->assertNull($component->fieldLayoutHelp('index', 'unknown'));
 
+        $html = Livewire::test(ProductFieldLayoutSettings::class)->html();
+
         $this->assertStringContainsString(
             'title="Shows the Edit action for each work."',
-            Livewire::test(ProductFieldLayoutSettings::class)->html(),
+            $html,
+        );
+        $this->assertStringContainsString(
+            'title="Sorts matching works in a random order after applying filters."',
+            $html,
         );
     }
 

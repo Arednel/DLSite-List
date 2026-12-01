@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Enums\DlsiteLanguage;
 use App\Enums\RatingScale;
+use App\Enums\RatingVisualStyle;
 use App\Enums\UiLanguage;
 use App\Models\Genre;
 use App\Models\Option;
 use App\Models\Product;
 use App\Support\ProductGenreSync;
+use App\Support\ProductIndexFilters;
+use App\Support\ProductIndexResults;
 use App\Support\ReturnTarget;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -20,6 +23,67 @@ use Tests\TestCase;
 class ReturnTargetProductTest extends TestCase
 {
     use RefreshDatabase;
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_for_product_locates_a_moved_work_in_one_random_order_lookup(bool $visibilityMayHaveChanged): void
+    {
+        foreach (range(1, 5) as $number) {
+            Product::factory()->create([
+                'id' => 'RJ' . str_pad((string) $number, 9, '0', STR_PAD_LEFT),
+            ]);
+        }
+
+        $filters = ProductIndexFilters::fromQuery([
+            'sort_first_field' => 'random_order',
+            'random_order_seed' => '12345',
+        ]);
+        $results = app(ProductIndexResults::class);
+        $orderedIds = $results->getProducts(
+            $filters,
+            Option::INDEX_PER_PAGE_UNLIMITED,
+            [],
+            RatingScale::Ten,
+            RatingVisualStyle::Simple,
+        )->modelKeys();
+        $product = Product::query()->findOrFail($orderedIds[2]);
+        $this->expectsDatabaseQueryCount(1);
+
+        $target = ReturnTarget::fromRequest(Request::create('/update/' . $product->id, 'POST', [
+            'return_query' => [
+                ...$filters->toQuery(),
+                'page' => '1',
+            ],
+        ]))->forProduct($product, perPage: 2, visibilityMayHaveChanged: $visibilityMayHaveChanged);
+
+        $this->assertSame(
+            '/?sort_first_field=random_order&random_order_seed=12345&page=2#' . $product->id,
+            $target->toUrl(),
+        );
+    }
+
+    public function test_for_product_discards_unseeded_random_order_return_state_before_page_lookup(): void
+    {
+        Product::factory()->create(['id' => 'RJ000000001']);
+        $product = Product::factory()->create(['id' => 'RJ000000002']);
+        Product::factory()->create(['id' => 'RJ000000003']);
+        Product::factory()->create(['id' => 'RJ000000004']);
+
+        $target = ReturnTarget::fromRequest(Request::create('/update/' . $product->id, 'POST', [
+            'return_query' => [
+                'sort_first_field' => 'random_order',
+                'page' => '2',
+            ],
+        ]));
+
+        $this->assertSame(['page' => '2'], $target->query);
+
+        $target = $target->forProduct($product, perPage: 2);
+
+        $this->assertSame('/?page=2#RJ000000002', $target->toUrl());
+        $this->assertArrayNotHasKey('sort_first_field', $target->query);
+        $this->assertArrayNotHasKey('random_order_seed', $target->query);
+    }
 
     public function test_for_product_omits_page_for_unlimited_pagination(): void
     {

@@ -167,6 +167,7 @@ class ProductFieldLayoutSettings extends Component
             ['index', ProductField::Edit->value] => __('Shows the Edit action for each work.'),
             ['filter', ProductField::MakerNames->value] => __('Searches Circle, Publisher, and Brand together.'),
             ['sort', ProductIndexSortField::MakerNames->value] => __('Sorts by the first available name: Circle, then Publisher, then Brand.'),
+            ['sort', ProductIndexSortField::RandomOrder->value] => __('Sorts matching works in a random order after applying filters.'),
             ['index', ProductField::UpdatedAt->value] => __('Shows when the work was last updated in your library.'),
             ['filter', ProductField::UpdatedAt->value] => __('Filters by when the work was last updated in your library.'),
             ['sort', ProductIndexSortField::UpdatedAt->value] => __('Sorts by when the work was last updated in your library.'),

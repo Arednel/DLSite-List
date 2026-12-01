@@ -772,8 +772,11 @@ Custom widths for `rating`, `score`, and `dlsite_rating` take precedence over th
 - `illustration` - hidden
 - `voice_actor` - hidden
 - `author` - hidden
+- `random_order` - hidden (primary only)
 
-Hiding a value from the Index Sort Menu only removes it from that dropdown. It does not invalidate otherwise supported URL/table-header sorting.
+Hiding a value from the Index Sort Menu only removes it from that dropdown. It does not invalidate otherwise supported URL/table-header sorting. If a hidden sort is already active through the URL, the Advanced Filters sort selector can display `None` until another sort is selected or the filters are cleared.
+
+Pressing **Apply** generates a new random order, including when Random Order is active through a URL while hidden. Refresh, pagination, search, and returning from Edit keep the seed. The order repeats while the same works match. A search or edit that changes which works match can also change their order.
 
 ##### Edit Form Default Order
 

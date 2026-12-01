@@ -113,13 +113,16 @@ class ProductIndex extends Component
 
     public string $sort_second_direction = '';
 
+    public string $random_order_seed = '';
+
     public string $searchInput = '';
 
     protected function queryString(): array
     {
-        return collect(ProductIndexFilters::INPUT_KEYS)
-            ->mapWithKeys(fn(string $key): array => [$key => []])
-            ->all();
+        $queryString = array_fill_keys(ProductIndexFilters::INPUT_KEYS, []);
+        $queryString['random_order_seed'] = ['except' => ''];
+
+        return $queryString;
     }
 
     #[Computed]
@@ -299,6 +302,14 @@ class ProductIndex extends Component
             'genre' => $this->genre,
         ]);
 
+        if (($draft['sort_first_field'] ?? '') === ProductIndexSortField::RandomOrder->value) {
+            $draft['random_order_seed'] = (string) ProductIndexFilters::newRandomOrderSeed(
+                $this->currentFilters()->randomOrderSeed,
+            );
+        } else {
+            $draft['random_order_seed'] = '';
+        }
+
         $this->fill(ProductIndexFilters::fromQuery($draft)->toInput());
         $this->searchInput = $this->search;
         $this->syncDraftFromCurrent();
@@ -322,7 +333,9 @@ class ProductIndex extends Component
 
     public function sortByHeader(string $field): void
     {
-        if (ProductIndexSortField::tryFrom($field) === null) {
+        $sortField = ProductIndexSortField::tryFrom($field);
+
+        if ($sortField === null || $sortField === ProductIndexSortField::RandomOrder) {
             return;
         }
 
@@ -337,6 +350,7 @@ class ProductIndex extends Component
 
         $this->sort_second_field = '';
         $this->sort_second_direction = '';
+        $this->random_order_seed = '';
         $this->syncDraftFromCurrent();
         $this->resetPage();
     }

@@ -18,7 +18,7 @@ For test commands and the test inventory, see [TESTING.md](TESTING.md).
    - field filters
    - tag filters
    - date ranges
-   - primary/secondary sorting
+   - primary/secondary sorting (Random Order is primary-only)
    - pagination
    - URL query-string state
 3. `ProductIndex` normalizes request/Livewire state through `ProductIndexFilters`.
@@ -26,7 +26,9 @@ For test commands and the test inventory, see [TESTING.md](TESTING.md).
 5. `ProductIndexRowBuilder` converts hydrated products and contributor rows into typed presentation rows for Blade.
 6. Blade renders the saved Index field order as a desktop table or mobile cards.
 
-Index state is kept in the query string so filtered/sorted views can be linked and restored.
+Index state is kept in the query string so filtered and sorted views can be linked and restored.
+
+Random Order sorting adds a seed to the query string. `ProductIndexFilters` validates it, and the Livewire **Apply** action generates a fresh seed. `ProductIndexResults` builds a deterministic order from the matching Product IDs with a seeded PHP `Randomizer`. Paginated listings fetch only the works needed for the current page, while product-aware return navigation uses the same random order to locate a work. Unlimited listings randomize the loaded models directly.
 
 The Index reads Japanese text from `products` and selects the preferred translation with locale-scoped subqueries when the layout needs it. General search can match any stored title. The Title filter and work selectors search Japanese and the preferred language. Description search follows the [Index Search settings](CONFIGURATION.md#index-search).
 
@@ -124,7 +126,7 @@ Bulk Import history cleanup deletes all persisted run/item history and is unavai
 
 `POST /destroy/{product}` first attempts to remove the canonical JSON, any `<translation-id> - <original-id>.json` original-work JSON files associated with that work, and the public image directory. Cleanup failures are logged and do not prevent deletion of the product row.
 
-`ReturnTarget` and product-aware return logic preserve normalized Index filters, sorting, and pagination across mutations. Create/Edit return to the affected product and its appropriate page; Delete removes the product anchor and clamps the saved page when deletion makes the previous page invalid.
+`ReturnTarget` preserves normalized Index filters, sorting, Random Order seed state, and pagination across mutations. Create/Edit return to the affected product on its current page, including the current random order. Delete removes the product anchor and clamps the saved page when deletion makes the previous page invalid.
 
 ### Tag Library
 

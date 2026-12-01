@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Added
+
+* Added a **Random Order** sort option that sorts your works in a random order.
+
 ## 2.4.0 - 2026-11-21
 
 *Localization & Interface Improvements*

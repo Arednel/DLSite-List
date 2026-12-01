@@ -131,6 +131,247 @@ class ProductIndexLivewireTest extends TestCase
             ->assertSeeInOrder(['SORT_GAMMA', 'SORT_BETA', 'SORT_ALPHA']);
     }
 
+    public function test_random_order_sort_is_primary_only_in_the_filter_modal_and_respects_layout_visibility(): void
+    {
+        $this->assertSame(0, substr_count(Livewire::test(ProductIndex::class)->html(), 'value="random_order"'));
+
+        Option::setIndexSortFieldLayout([
+            ['field' => ProductIndexSortField::RandomOrder->value, 'visible' => true],
+        ]);
+
+        $html = Livewire::test(ProductIndex::class)->html();
+
+        $this->assertSame(1, substr_count($html, 'value="random_order"'));
+        $this->assertStringContainsString("primarySort === 'random_order'", $html);
+
+        Option::setIndexSortFieldLayout([
+            ['field' => ProductIndexSortField::RandomOrder->value, 'visible' => false],
+        ]);
+
+        $this->assertSame(0, substr_count(Livewire::test(ProductIndex::class)->html(), 'value="random_order"'));
+    }
+
+    public function test_seeded_random_order_sort_is_stable_filtered_and_shared_by_pagination_and_page_lookup(): void
+    {
+        Option::setIndexPerPage(2);
+
+        $matching = collect(range(1, 6))->map(fn(int $number): Product => $this->createProduct($number, [
+            'series' => 'RANDOM_ORDER_MATCH',
+        ]));
+        $noise = $this->createProduct(7, ['series' => 'RANDOM_ORDER_OTHER']);
+        $filters = ProductIndexFilters::fromQuery([
+            'series' => 'RANDOM_ORDER_MATCH',
+            'sort_first_field' => ProductIndexSortField::RandomOrder->value,
+            'random_order_seed' => '12345',
+        ]);
+        $results = app(ProductIndexResults::class);
+
+        $firstOrder = $results->getProducts(
+            $filters,
+            Option::INDEX_PER_PAGE_UNLIMITED,
+            [],
+            RatingScale::Ten,
+            RatingVisualStyle::Simple,
+        )->pluck('id')->all();
+        $secondOrder = $results->getProducts(
+            $filters,
+            Option::INDEX_PER_PAGE_UNLIMITED,
+            [],
+            RatingScale::Ten,
+            RatingVisualStyle::Simple,
+        )->pluck('id')->all();
+
+        $this->assertSame($firstOrder, $secondOrder);
+        $otherSeed = ProductIndexFilters::fromQuery([...$filters->toQuery(), 'random_order_seed' => '67890']);
+        $this->assertNotSame(
+            $firstOrder,
+            $results->getProducts($otherSeed, Option::INDEX_PER_PAGE_UNLIMITED, [], RatingScale::Ten, RatingVisualStyle::Simple)->modelKeys(),
+        );
+        $this->assertSame(
+            $matching->pluck('id')->sort()->values()->all(),
+            collect($firstOrder)->sort()->values()->all(),
+        );
+        $this->assertNotContains($noise->id, $firstOrder);
+
+        $component = Livewire::withQueryParams($filters->toQuery())
+            ->test(ProductIndex::class)
+            ->assertSet('sort_first_field', ProductIndexSortField::RandomOrder->value)
+            ->assertSet('sort_first_direction', '')
+            ->assertSet('sort_second_field', '')
+            ->assertSet('random_order_seed', '12345')
+            ->assertDontSee($noise->work_name);
+
+        $pageOne = $this->indexProductIds($component->html());
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $component->call('gotoPage', 2);
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $pageTwo = $this->indexProductIds($component->html());
+        $matchingIds = $matching->pluck('id')->map(fn(mixed $id): string => (string) $id);
+        $maxBoundMatchingIds = collect($queries)->max(
+            fn(array $query): int => collect($query['bindings'])
+                ->map(fn(mixed $binding): string => (string) $binding)
+                ->intersect($matchingIds)
+                ->unique()
+                ->count(),
+        );
+        $this->assertLessThanOrEqual(2, $maxBoundMatchingIds ?? 0);
+
+        $component->call('gotoPage', 3);
+        $pageThree = $this->indexProductIds($component->html());
+
+        $this->assertCount(2, $pageOne);
+        $this->assertCount(2, $pageTwo);
+        $this->assertCount(2, $pageThree);
+        $this->assertSame($firstOrder, [...$pageOne, ...$pageTwo, ...$pageThree]);
+        $this->assertSame(
+            $matching->pluck('id')->sort()->values()->all(),
+            collect([...$pageOne, ...$pageTwo, ...$pageThree])->sort()->values()->all(),
+        );
+        $this->assertCount(6, array_unique([...$pageOne, ...$pageTwo, ...$pageThree]));
+
+        $restored = Livewire::withQueryParams($filters->toQuery())
+            ->test(ProductIndex::class)
+            ->call('gotoPage', 2);
+        $this->assertSame($pageTwo, $this->indexProductIds($restored->html()));
+
+        $expectedPages = [];
+
+        foreach ([$pageOne, $pageTwo, $pageThree] as $index => $productIds) {
+            foreach ($productIds as $productId) {
+                $expectedPages[$productId] = $index + 1;
+            }
+        }
+
+        foreach ($matching as $product) {
+            $expectedPage = $expectedPages[$product->id];
+
+            $this->assertSame(
+                $expectedPage,
+                $results->pageForProduct($filters, $product, 2, RatingScale::Ten, []),
+            );
+
+            foreach (range(1, 3) as $page) {
+                $this->assertSame(
+                    $page === $expectedPage,
+                    $results->pageContainsProduct($filters, $product, 2, $page, RatingScale::Ten, []),
+                );
+            }
+        }
+
+        $removed = $matching->firstWhere('id', $firstOrder[0]);
+        $removed->update(['series' => 'RANDOM_ORDER_OTHER']);
+        $remainingOrder = $results->getProducts($filters, Option::INDEX_PER_PAGE_UNLIMITED, [], RatingScale::Ten, RatingVisualStyle::Simple)->modelKeys();
+        $this->assertEqualsCanonicalizing(array_slice($firstOrder, 1), $remainingOrder);
+        $this->assertSame(
+            array_slice($remainingOrder, 2, 2),
+            $this->indexProductIds($restored->call('$refresh')->html()),
+        );
+    }
+
+    public function test_large_custom_random_order_page_fetches_bounded_batches_in_display_order(): void
+    {
+        $rows = array_map(fn(int $number): array => [
+            'id' => sprintf('RJ%09d', $number),
+            'work_name' => "Work {$number}",
+        ], range(1, 1003));
+        Product::query()->insert($rows);
+
+        $results = app(ProductIndexResults::class);
+        $filters = ProductIndexFilters::fromQuery(['sort_first_field' => 'random_order', 'random_order_seed' => '12345']);
+        $getProducts = fn(int|string $perPage) => $results->getProducts(
+            $filters,
+            $perPage,
+            [],
+            RatingScale::Ten,
+            RatingVisualStyle::Simple,
+            metadataLanguage: 'ja',
+        );
+        $expected = $getProducts(Option::INDEX_PER_PAGE_UNLIMITED)->modelKeys();
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $page = $getProducts(1001);
+            $productIds = collect($rows)->pluck('id');
+            $maxBoundProductIds = collect(DB::getQueryLog())->max(
+                fn(array $query): int => collect($query['bindings'])
+                    ->map(fn(mixed $binding): string => (string) $binding)
+                    ->intersect($productIds)
+                    ->unique()
+                    ->count(),
+            );
+        } finally {
+            DB::disableQueryLog();
+        }
+
+        $this->assertSame(1003, $page->total());
+        $this->assertSame(array_slice($expected, 0, 1001), $page->getCollection()->modelKeys());
+        $this->assertLessThanOrEqual(1000, $maxBoundProductIds ?? 0);
+    }
+
+    public function test_applying_random_order_generates_and_regenerates_seed_and_normal_sorting_clears_it(): void
+    {
+        Option::setIndexSortFieldLayout([
+            ['field' => ProductIndexSortField::RandomOrder->value, 'visible' => true],
+        ]);
+
+        $component = Livewire::test(ProductIndex::class)
+            ->set('draft.sort_first_field', ProductIndexSortField::RandomOrder->value)
+            ->set('draft.sort_first_direction', 'asc')
+            ->set('draft.sort_second_field', ProductIndexSortField::Score->value)
+            ->set('draft.sort_second_direction', 'asc')
+            ->call('applyFilters')
+            ->assertSet('sort_first_field', ProductIndexSortField::RandomOrder->value)
+            ->assertSet('sort_first_direction', '')
+            ->assertSet('sort_second_field', '')
+            ->assertSet('sort_second_direction', '');
+
+        $firstSeed = (int) $component->get('random_order_seed');
+        $this->assertGreaterThanOrEqual(1, $firstSeed);
+        $this->assertLessThanOrEqual(2147483647, $firstSeed);
+
+        $component->call('applyFilters');
+        $secondSeed = (int) $component->get('random_order_seed');
+
+        $this->assertGreaterThanOrEqual(1, $secondSeed);
+        $this->assertLessThanOrEqual(2147483647, $secondSeed);
+        $this->assertNotSame($firstSeed, $secondSeed);
+
+        $component
+            ->set('searchInput', 'WORK')
+            ->call('applySearch')
+            ->assertSet('random_order_seed', (string) $secondSeed)
+            ->set('draft.sort_first_field', ProductIndexSortField::Score->value)
+            ->set('draft.sort_first_direction', 'asc')
+            ->call('applyFilters')
+            ->assertSet('sort_first_field', ProductIndexSortField::Score->value)
+            ->assertSet('sort_first_direction', 'asc')
+            ->assertSet('random_order_seed', '');
+    }
+
+    public function test_header_sort_rejects_random_order_and_clears_an_active_random_order_seed(): void
+    {
+        $component = Livewire::withQueryParams([
+            'sort_first_field' => ProductIndexSortField::RandomOrder->value,
+            'random_order_seed' => '12345',
+        ])->test(ProductIndex::class);
+
+        $this->assertSame('', data_get($component->effects, 'url.random_order_seed.except'));
+
+        $component
+            ->call('sortByHeader', ProductIndexSortField::RandomOrder->value)
+            ->assertSet('sort_first_field', ProductIndexSortField::RandomOrder->value)
+            ->assertSet('random_order_seed', '12345')
+            ->call('sortByHeader', ProductIndexSortField::Score->value)
+            ->assertSet('sort_first_field', ProductIndexSortField::Score->value)
+            ->assertSet('sort_first_direction', 'desc')
+            ->assertSet('random_order_seed', '');
+    }
+
     public function test_dlsite_rating_sort_uses_the_selected_stored_scale_and_vote_count_sort(): void
     {
         Option::setIndexPerPage(Option::INDEX_PER_PAGE_UNLIMITED);
@@ -3402,6 +3643,21 @@ class ProductIndexLivewireTest extends TestCase
 
         $this->assertStringNotContainsString($otherLink, $html);
         $this->assertSame(1, substr_count($html, 'href="/?genre=' . $sharedGenre->getKey() . '"'));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function indexProductIds(string $html): array
+    {
+        $document = new DOMDocument;
+        @$document->loadHTML($html);
+        $xpath = new DOMXPath($document);
+
+        return array_map(
+            fn($node): string => $node->value,
+            iterator_to_array($xpath->query('//tr[starts-with(@id, "RJ")]/@id')),
+        );
     }
 
     private function assertProductLinksUseUrl(string $html, Product $product, string $expectedUrl): void

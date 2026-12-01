@@ -318,7 +318,7 @@ The Docker `tests` service is one-off and does not start during normal applicati
   - metadata and partial-date updates
   - automatic Series
   - Quick Add storage for every registered metadata language and Edit updates that preserve other languages and Custom Tags
-  - Index-aware return navigation
+  - Index-aware return navigation, including saving a notes edit from a filtered Random Order page
   - modal completion responses
   - deletion and cleanup-error handling, including associated original-work JSON files and directory listing failures that must not block product deletion
 
@@ -338,7 +338,7 @@ The Docker `tests` service is one-off and does not start during normal applicati
   - Japanese and preferred-language titles and descriptions without loading separate localization models
   - general search across stored titles, visible and hidden description search, locale-scoped filters, and inclusive Scheduled Release Date ranges
   - Product Format display, partial label/custom search, exact-code matching, JSON-element boundaries, and special-character search escaping
-  - sort behavior, including Product Format sorting by its first stored value, scale-aware DLsite Rating sorting/filtering with nulls last, and announcement-date sorting with nulls last
+  - sort behavior, including hidden-by-default seeded primary-only Random Order sorting with stable filtered pagination, seed regeneration/reuse, bounded batch queries for large custom Random Order pages, exact displayed-page agreement with product-aware page lookup, Product Format sorting by its first stored value, scale-aware DLsite Rating sorting/filtering with nulls last, and announcement-date sorting with nulls last
   - separate and combined rating rendering across both scales and all visual styles, with focused cases for upward half-star rounding, independent star rounding, missing ratings, zero/absent vote counts, and scale-adjusted Score filter labels that retain canonical values
   - individual/combined maker links, comma-separated combined display, and SQL sorting with first-nonblank Circle/Publisher/Brand fallback, case-insensitive comparison, blanks last, primary/secondary priorities, and global page-location checks
   - narrow hydration, including rating-column selection for visible fields/styles while rating/count filtering and sorting remain independent of selected attributes
@@ -394,7 +394,7 @@ The Docker `tests` service is one-off and does not start during normal applicati
 - Covers the server-rendered DLSite Quick Add fetching-status contract across standalone/modal and locale variants, including status accessibility semantics and the required frontend script; confirms Custom Quick Add excludes both the DLSite status hooks and script.
 
 `tests/Feature/ReturnTargetProductTest.php`
-- Covers product-aware Index return URLs, visibility checks, pagination/page cleanup, filters, hidden-description behavior, selected-language tag filtering, the no-Options-query fast path for ordinary returns, single-filter cleanup without a redundant visibility recheck using Laravel's query-count assertion for progress and paired date bounds, and scale-aware DLsite-rating return-page calculations.
+- Covers product-aware Index return URLs, visibility checks, pagination/page cleanup, locating a moved work in one seeded Random Order lookup, rejection of unseeded internal Random Order return state, filters, hidden-description behavior, selected-language tag filtering, the no-Options-query fast path for ordinary returns, single-filter cleanup without a redundant visibility recheck using Laravel's query-count assertion for progress and paired date bounds, and scale-aware DLsite-rating return-page calculations.
 
 `tests/Feature/SetUiLocaleTest.php`
 - Covers request middleware locale selection and fallback.
@@ -471,7 +471,7 @@ The Docker `tests` service is one-off and does not start during normal applicati
 - Covers exact-code and partial-label search, editable-field round trips for every canonical Product Format in every supported UI language, cross-language label input, ambiguous-label fallbacks, and replacing the main format without dropping manual additional/custom values.
 
 `tests/Unit/Enums/ProductIndexSortFieldTest.php`
-- Covers valid Index sort fields (including DLsite Rating, DLsite Rating Count, Publisher, Brand, and the virtual combined Maker sort), labels/backend metadata, and sort-dropdown behavior.
+- Covers valid Index sort fields (including hidden-by-default Random Order, DLsite Rating, DLsite Rating Count, Publisher, Brand, and the virtual combined Maker sort), labels/backend metadata, default/saved layout compatibility, and sort-dropdown behavior.
 
 `tests/Unit/Enums/DlsiteLanguageTest.php`
 - Checks metadata language codes, upstream API locales, the reviewed 14-metadata-language label matrix in every UI catalog, native labels for directly mapped UI/metadata locales, and null metadata mappings for UI-only locales. Workflow tests pick up new enum cases automatically.
@@ -522,7 +522,7 @@ The Docker `tests` service is one-off and does not start during normal applicati
 - Covers overflow defaults, malformed stored data, target filtering, canonical CSS-length normalization, and accepted/rejected units.
 
 `tests/Unit/Support/ProductIndexFiltersTest.php`
-- Covers Index query normalization, invalid-value rejection, DLsite rating/count filtering across the active rating scale, filter/date round trips, defaults, sort options, input keys, visibility groups, and query export.
+- Covers Index query normalization, invalid-value rejection, seeded primary-only Random Order state, seed validation and rejection of unseeded Random Order state, DLsite rating/count filtering across the active rating scale, filter/date round trips, defaults, sort options, input keys, visibility groups, and query export.
 
 `tests/Unit/Support/LocalizedMetadataFieldTest.php`
 - Covers shared Refetch and Import field identifiers for Japanese and translated text, including rejection of unknown locales or attributes.

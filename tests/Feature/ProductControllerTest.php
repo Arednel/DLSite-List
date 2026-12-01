@@ -4346,6 +4346,36 @@ class ProductControllerTest extends TestCase
         $response->assertRedirect("/?sort_first_field=score&sort_first_direction=asc&page=2#{$product->id}");
     }
 
+    public function test_saving_edits_from_a_seeded_random_order_page_returns_to_the_displayed_work(): void
+    {
+        Option::setIndexPerPage(2);
+        $products = Product::factory()->count(5)->create(['score' => 8])->keyBy('id');
+        $query = ['score' => '8', 'sort_first_field' => 'random_order', 'random_order_seed' => '12345', 'page' => '2'];
+        $url = '/?' . http_build_query($query);
+        $index = $this->responseXPath($this->get($url));
+        $product = $products->get($index->evaluate('string((//tr[@class="list-table-data"])[1]/@id)'));
+        $this->assertNotNull($product);
+
+        $form = [
+            'work_name' => $product->work_name,
+            'progress' => $product->progress,
+            'return_query' => $query,
+            'return_fragment' => $product->id,
+        ];
+
+        $this->post(route('products.update', $product), [...$form, 'notes' => 'Edited on the Random Order list'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect("{$url}#{$product->id}");
+        $this->assertSame('Edited on the Random Order list', $product->fresh()->notes);
+        $this->assertSame(1, $this->responseXPath($this->get($url))->query("//tr[@id='{$product->id}']")->length);
+
+        $urlWithoutScore = '/?sort_first_field=random_order&random_order_seed=12345&page=2';
+        $this->post(route('products.update', $product), [...$form, 'score' => 9])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect("{$urlWithoutScore}#{$product->id}");
+        $this->assertSame(1, $this->responseXPath($this->get($urlWithoutScore))->query("//tr[@id='{$product->id}']")->length);
+    }
+
     public function test_update_with_unchanged_visibility_fields_keeps_saved_page_and_filters(): void
     {
         Option::setIndexPerPage(2);

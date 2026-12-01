@@ -13,6 +13,7 @@ use App\Enums\ProductScore;
 use App\Support\DLSite\DLSiteRating;
 use BackedEnum;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Validator;
 
 final readonly class ProductIndexFilters
 {
@@ -59,6 +60,7 @@ final readonly class ProductIndexFilters
         'sort_first_direction',
         'sort_second_field',
         'sort_second_direction',
+        'random_order_seed',
     ];
 
     // These groups can hide a redirected work from the Index. Sort and page state stay outside this list.
@@ -135,13 +137,18 @@ final readonly class ProductIndexFilters
         public string $updatedAtTo = '',
         public ?ProductIndexSort $primarySort = null,
         public ?ProductIndexSort $secondarySort = null,
+        public ?int $randomOrderSeed = null,
     ) {}
 
     public static function fromQuery(array $query): self
     {
         $tags = self::normalizeText($query['tags'] ?? null);
+        $primaryField = self::normalizeEnum($query['sort_first_field'] ?? null, ProductIndexSortField::class);
+        $randomOrderSeed = $primaryField === ProductIndexSortField::RandomOrder
+            ? self::normalizeRandomOrderSeed($query['random_order_seed'] ?? null)
+            : null;
         $primarySort = self::normalizeSort(
-            self::normalizeEnum($query['sort_first_field'] ?? null, ProductIndexSortField::class),
+            $primaryField,
             self::normalizeEnum($query['sort_first_direction'] ?? null, ProductIndexSortDirection::class),
         );
         $secondarySort = self::normalizeSort(
@@ -202,6 +209,7 @@ final readonly class ProductIndexFilters
             updatedAtTo: self::normalizeDate($query['updated_at_to'] ?? null),
             primarySort: $primarySort,
             secondarySort: $secondarySort,
+            randomOrderSeed: $randomOrderSeed,
         );
     }
 
@@ -212,6 +220,8 @@ final readonly class ProductIndexFilters
         ?array $sortFields = null,
         ?array $progressOptions = null,
     ): array {
+        $sortFields ??= ProductIndexSortField::options();
+
         return [
             'age_categories' => ProductAgeCategory::options(),
             'progress' => $progressOptions ?? ProductProgress::options(),
@@ -219,9 +229,19 @@ final readonly class ProductIndexFilters
             'priorities' => ProductPriority::options(),
             're_listen_values' => ProductReListenValue::options(),
             'tag_match' => ProductIndexTagMatch::options(),
-            'sort_fields' => $sortFields ?? ProductIndexSortField::options(),
+            'sort_fields' => $sortFields,
+            'secondary_sort_fields' => Arr::except($sortFields, ProductIndexSortField::RandomOrder->value),
             'sort_directions' => ProductIndexSortDirection::options(),
         ];
+    }
+
+    public static function newRandomOrderSeed(?int $currentSeed = null): int
+    {
+        do {
+            $seed = random_int(1, 2147483647);
+        } while ($seed === $currentSeed);
+
+        return $seed;
     }
 
     public function progressHeading(): string
@@ -284,10 +304,13 @@ final readonly class ProductIndexFilters
             'created_at_to' => $this->createdAtTo,
             'updated_at_from' => $this->updatedAtFrom,
             'updated_at_to' => $this->updatedAtTo,
-            'sort_first_field' => $this->primarySort?->field->value ?? '',
+            'sort_first_field' => $this->randomOrderSeed !== null
+                ? ProductIndexSortField::RandomOrder->value
+                : ($this->primarySort?->field->value ?? ''),
             'sort_first_direction' => $this->primarySort?->direction->value ?? '',
             'sort_second_field' => $this->secondarySort?->field->value ?? '',
             'sort_second_direction' => $this->secondarySort?->direction->value ?? '',
+            'random_order_seed' => $this->randomOrderSeed === null ? '' : (string) $this->randomOrderSeed,
         ];
     }
 
@@ -379,7 +402,7 @@ final readonly class ProductIndexFilters
         ?ProductIndexSortField $field,
         ?ProductIndexSortDirection $direction,
     ): ?ProductIndexSort {
-        if ($field === null) {
+        if ($field === null || $field === ProductIndexSortField::RandomOrder) {
             return null;
         }
 
@@ -387,5 +410,15 @@ final readonly class ProductIndexFilters
             $field,
             $direction ?? ProductIndexSortDirection::Desc,
         );
+    }
+
+    private static function normalizeRandomOrderSeed(mixed $value): ?int
+    {
+        $validator = Validator::make(
+            ['random_order_seed' => $value],
+            ['random_order_seed' => ['required', 'integer', 'between:1,2147483647']],
+        );
+
+        return $validator->passes() ? (int) $value : null;
     }
 }

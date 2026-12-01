@@ -34,6 +34,7 @@ enum ProductIndexSortField: string
     case Illustration = 'illustration';
     case VoiceActor = 'voice_actor';
     case Author = 'author';
+    case RandomOrder = 'random_order';
 
     public function label(): string
     {
@@ -63,6 +64,7 @@ enum ProductIndexSortField: string
             self::Illustration => __('Illustration Author'),
             self::VoiceActor => __('Voice Actor'),
             self::Author => __('Author'),
+            self::RandomOrder => __('Random Order'),
         };
     }
 
@@ -94,6 +96,7 @@ enum ProductIndexSortField: string
             self::Illustration,
             self::VoiceActor,
             self::Author,
+            self::RandomOrder,
         ], true);
     }
 

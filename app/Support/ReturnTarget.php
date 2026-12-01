@@ -52,43 +52,33 @@ final readonly class ReturnTarget
         [$perPage, $descriptionSearchColumns, $searchTags, $ratingScale, $metadataLanguage] = $this->indexPaginationAndSearchPolicy($results, $query, $perPage);
         $savedPage = self::normalizePage($this->query['page'] ?? null) ?? 1;
         $filters = ProductIndexFilters::fromQuery($query);
+        $query = $filters->toQuery();
+        $paginatedRandomOrder = $filters->randomOrderSeed !== null && $perPage !== Option::INDEX_PER_PAGE_UNLIMITED;
+        $page = null;
 
-        if ($results->pageContainsProduct($filters, $product, $perPage, $savedPage, $ratingScale, $descriptionSearchColumns, $searchTags, $metadataLanguage)) {
-            if ($savedPage > 1 && $perPage !== Option::INDEX_PER_PAGE_UNLIMITED) {
-                $query['page'] = (string) $savedPage;
-            }
-
-            return new self(
-                query: self::normalizeQuery($query),
-                fragment: (string) $product->getKey(),
-            );
+        if ($paginatedRandomOrder) {
+            $page = $results->pageForProduct($filters, $product, $perPage, $ratingScale, $descriptionSearchColumns, $searchTags, $metadataLanguage);
+        } elseif ($results->pageContainsProduct($filters, $product, $perPage, $savedPage, $ratingScale, $descriptionSearchColumns, $searchTags, $metadataLanguage)) {
+            $page = $perPage === Option::INDEX_PER_PAGE_UNLIMITED ? 1 : $savedPage;
+        } elseif (! $visibilityMayHaveChanged) {
+            $page = $results->pageForProduct($filters, $product, $perPage, $ratingScale, $descriptionSearchColumns, $searchTags, $metadataLanguage);
         }
 
-        if (! $visibilityMayHaveChanged) {
-            $page = $results->pageForProduct($filters, $product, $perPage, $ratingScale, $descriptionSearchColumns, $searchTags, $metadataLanguage);
-
-            if ($page !== null) {
-                if ($page > 1) {
-                    $query['page'] = (string) $page;
-                }
-
-                return new self(
-                    query: self::normalizeQuery($query),
-                    fragment: (string) $product->getKey(),
+        if ($page === null) {
+            $visibleQuery = $this->queryForVisibleProduct($product, $results, $ratingScale, $descriptionSearchColumns, $searchTags, $metadataLanguage);
+            if (! $paginatedRandomOrder || $visibleQuery !== $query) {
+                $page = $results->pageForProduct(
+                    ProductIndexFilters::fromQuery($visibleQuery),
+                    $product,
+                    $perPage,
+                    $ratingScale,
+                    $descriptionSearchColumns,
+                    $searchTags,
+                    $metadataLanguage,
                 );
             }
+            $query = $visibleQuery;
         }
-
-        $query = $this->queryForVisibleProduct($product, $results, $ratingScale, $descriptionSearchColumns, $searchTags, $metadataLanguage);
-        $page = $results->pageForProduct(
-            ProductIndexFilters::fromQuery($query),
-            $product,
-            $perPage,
-            $ratingScale,
-            $descriptionSearchColumns,
-            $searchTags,
-            $metadataLanguage,
-        );
 
         if ($page !== null && $page > 1) {
             $query['page'] = (string) $page;

@@ -259,8 +259,10 @@ class ProductIndexFiltersTest extends TestCase
 
         $this->assertContains('sort_first_field', ProductIndexFilters::INPUT_KEYS);
         $this->assertContains('sort_second_direction', ProductIndexFilters::INPUT_KEYS);
+        $this->assertContains('random_order_seed', ProductIndexFilters::INPUT_KEYS);
         $this->assertNotContains('sort_first_field', $visibilityKeys);
         $this->assertNotContains('sort_second_direction', $visibilityKeys);
+        $this->assertNotContains('random_order_seed', $visibilityKeys);
         $this->assertNotContains('page', ProductIndexFilters::INPUT_KEYS);
         $this->assertNotContains('page', $visibilityKeys);
     }
@@ -272,6 +274,7 @@ class ProductIndexFiltersTest extends TestCase
             'sort_first_direction',
             'sort_second_field',
             'sort_second_direction',
+            'random_order_seed',
         ];
 
         $visibilityKeys = array_unique(array_merge(...ProductIndexFilters::VISIBILITY_FILTER_GROUPS));
@@ -321,6 +324,99 @@ class ProductIndexFiltersTest extends TestCase
         ], $filters->toQuery());
     }
 
+    public function test_random_order_sort_uses_seed_state_instead_of_directional_sort_objects(): void
+    {
+        $filters = ProductIndexFilters::fromQuery([
+            'sort_first_field' => 'random_order',
+            'sort_first_direction' => 'asc',
+            'sort_second_field' => 'score',
+            'sort_second_direction' => 'desc',
+            'random_order_seed' => '12345',
+        ]);
+
+        $this->assertNull($filters->primarySort);
+        $this->assertNull($filters->secondarySort);
+        $this->assertSame(12345, $filters->randomOrderSeed);
+        $this->assertSame([], $filters->sorts());
+        $this->assertSame([
+            'sort_first_field' => 'random_order',
+            'random_order_seed' => '12345',
+        ], $filters->toQuery());
+    }
+
+    public function test_random_order_seed_boundaries_and_invalid_values_are_normalized(): void
+    {
+        $minimum = ProductIndexFilters::fromQuery([
+            'sort_first_field' => 'random_order',
+            'random_order_seed' => '1',
+        ]);
+        $maximum = ProductIndexFilters::fromQuery([
+            'sort_first_field' => 'random_order',
+            'random_order_seed' => '2147483647',
+        ]);
+
+        $this->assertSame(1, $minimum->randomOrderSeed);
+        $this->assertSame(2147483647, $maximum->randomOrderSeed);
+
+        foreach ([null, '', '0', '-1', '1.5', 'abc', '2147483648'] as $seed) {
+            $query = [
+                'series' => 'SERIES_ALPHA',
+                'sort_first_field' => 'random_order',
+                'sort_second_field' => 'score',
+                'sort_second_direction' => 'asc',
+            ];
+
+            if ($seed !== null) {
+                $query['random_order_seed'] = $seed;
+            }
+
+            $filters = ProductIndexFilters::fromQuery($query);
+
+            $this->assertNull($filters->primarySort);
+            $this->assertNull($filters->secondarySort);
+            $this->assertNull($filters->randomOrderSeed);
+            $this->assertSame(['series' => 'SERIES_ALPHA'], $filters->toQuery());
+        }
+    }
+
+    public function test_random_order_cannot_be_secondary_and_seed_is_removed_for_normal_sorting(): void
+    {
+        $filters = ProductIndexFilters::fromQuery([
+            'sort_first_field' => 'score',
+            'sort_second_field' => 'random_order',
+            'random_order_seed' => '12345',
+        ]);
+
+        $this->assertSame(ProductIndexSortField::Score, $filters->primarySort?->field);
+        $this->assertSame(ProductIndexSortDirection::Desc, $filters->primarySort?->direction);
+        $this->assertNull($filters->secondarySort);
+        $this->assertNull($filters->randomOrderSeed);
+        $this->assertSame([
+            'sort_first_field' => 'score',
+            'sort_first_direction' => 'desc',
+        ], $filters->toQuery());
+    }
+
+    public function test_new_random_order_seed_is_in_range_and_differs_from_current_seed(): void
+    {
+        $current = ProductIndexFilters::newRandomOrderSeed();
+        $next = ProductIndexFilters::newRandomOrderSeed($current);
+
+        $this->assertGreaterThanOrEqual(1, $current);
+        $this->assertLessThanOrEqual(2147483647, $current);
+        $this->assertGreaterThanOrEqual(1, $next);
+        $this->assertLessThanOrEqual(2147483647, $next);
+        $this->assertNotSame($current, $next);
+    }
+
+    public function test_secondary_sort_options_exclude_random_order(): void
+    {
+        $options = ProductIndexFilters::optionSets();
+
+        $this->assertArrayHasKey(ProductIndexSortField::RandomOrder->value, $options['sort_fields']);
+        $this->assertArrayNotHasKey(ProductIndexSortField::RandomOrder->value, $options['secondary_sort_fields']);
+    }
+
     public function test_option_sets_can_use_configured_visible_sort_fields(): void
     {
         $options = ProductIndexFilters::optionSets([
@@ -332,6 +428,7 @@ class ProductIndexFiltersTest extends TestCase
             ProductIndexSortField::Series->value => 'Series',
             ProductIndexSortField::Code->value => 'Product Code',
         ], $options['sort_fields']);
+        $this->assertSame($options['sort_fields'], $options['secondary_sort_fields']);
         $this->assertArrayHasKey('sort_directions', $options);
         $this->assertSame('(9) Great', $options['scores'][9]);
     }

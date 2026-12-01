@@ -36,7 +36,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         clearSecondarySortWhenUnavailable() {
-            if (this.primarySort !== '' || !this.$refs.secondarySortSelect) {
+            if ((this.primarySort !== '' && this.primarySort !== 'random_order') || !this.$refs.secondarySortSelect) {
                 return;
             }
 
