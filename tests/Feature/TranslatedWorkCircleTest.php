@@ -108,7 +108,7 @@ class TranslatedWorkCircleTest extends TestCase
             }
             file_put_contents($path, json_encode(['japanese' => $locale, 'english' => $locale]));
 
-            return Process::result(output: json_encode(['product_id' => $id, 'downloaded_images' => [], 'failed_images' => []]));
+            return Process::result(output: json_encode(['product_id' => $id, 'json_path' => $path]));
         })->preventStrayProcesses();
     }
 }

@@ -995,5 +995,13 @@
     "Added": "已添加",
     "No longer fetched": "不再获取",
     "New tags": "新标签",
-    "No longer fetched tags": "不再获取的标签"
+    "No longer fetched tags": "不再获取的标签",
+    "DLsite Image Downloads": "DLsite 图片下载",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "选择从 DLsite 获取时同时下载多少张封面和样本图片。",
+    "Concurrent image downloads": "并发图片下载数",
+    ":count image at a time|:count images at a time": "同时 :count 张图片",
+    "Custom concurrent downloads": "自定义并发下载数",
+    "Save image download setting": "保存图片下载设置",
+    "DLsite image download setting saved.": "DLsite 图片下载设置已保存。",
+    "DLsite image download setting reset to default.": "DLsite 图片下载设置已重置为默认值。"
 }

@@ -995,5 +995,13 @@
     "Added": "Đã thêm",
     "No longer fetched": "Không còn được lấy",
     "New tags": "Thẻ mới",
-    "No longer fetched tags": "Thẻ không còn được lấy"
+    "No longer fetched tags": "Thẻ không còn được lấy",
+    "DLsite Image Downloads": "Tải ảnh DLsite",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "Chọn số lượng ảnh bìa và ảnh mẫu tải xuống đồng thời khi lấy dữ liệu từ DLsite.",
+    "Concurrent image downloads": "Số ảnh tải đồng thời",
+    ":count image at a time|:count images at a time": ":count ảnh cùng lúc",
+    "Custom concurrent downloads": "Số lượt tải đồng thời tùy chỉnh",
+    "Save image download setting": "Lưu cài đặt tải ảnh",
+    "DLsite image download setting saved.": "Đã lưu cài đặt tải ảnh DLsite.",
+    "DLsite image download setting reset to default.": "Đã đặt lại cài đặt tải ảnh DLsite về mặc định."
 }

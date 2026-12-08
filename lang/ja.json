@@ -995,5 +995,13 @@
     "Added": "追加",
     "No longer fetched": "取得されなくなったタグ",
     "New tags": "新しいタグ",
-    "No longer fetched tags": "取得されなくなったタグ"
+    "No longer fetched tags": "取得されなくなったタグ",
+    "DLsite Image Downloads": "DLsite画像ダウンロード",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "DLsiteから取得する際に、表紙画像とサンプル画像を同時に何枚ダウンロードするかを選択します。",
+    "Concurrent image downloads": "同時画像ダウンロード数",
+    ":count image at a time|:count images at a time": "同時に:count枚",
+    "Custom concurrent downloads": "カスタム同時ダウンロード数",
+    "Save image download setting": "画像ダウンロード設定を保存",
+    "DLsite image download setting saved.": "DLsite画像ダウンロード設定を保存しました。",
+    "DLsite image download setting reset to default.": "DLsite画像ダウンロード設定をデフォルトにリセットしました。"
 }

@@ -4,9 +4,26 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Upgrade notes
+
+For existing manual installations:
+
+* Activate the Python virtual environment and run `pip uninstall requests pillow` to remove the unused Python packages.
+
 ### Added
 
 * Added a **Random Order** sort option that sorts your works in a random order.
+* Added a **DLsite Image Downloads** option that lets you choose how many cover and sample images are downloaded at once (4 by default).
+
+### Changed
+
+* Removed the `requests` and `pillow` Python dependencies.
+* Enabled GD WebP support (`--with-webp`) in the Docker image.
+
+### Performance
+
+* Improved DLsite cover and sample image download speed by moving image downloads from the sequential Python scraper into Laravel with concurrent downloads and connection reuse.
+* Improved DLsite image retry behavior so a single failed image no longer re-fetches metadata or re-downloads already saved images.
 
 ## 2.4.0 - 2026-11-21
 

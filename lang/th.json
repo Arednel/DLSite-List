@@ -995,5 +995,13 @@
     "Added": "เพิ่มแล้ว",
     "No longer fetched": "ไม่ได้ดึงอีกต่อไป",
     "New tags": "แท็กใหม่",
-    "No longer fetched tags": "แท็กที่ไม่ได้ดึงอีกต่อไป"
+    "No longer fetched tags": "แท็กที่ไม่ได้ดึงอีกต่อไป",
+    "DLsite Image Downloads": "การดาวน์โหลดรูปภาพ DLsite",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "เลือกจำนวนรูปภาพปกและรูปภาพตัวอย่างที่จะดาวน์โหลดพร้อมกันเมื่อดึงข้อมูลจาก DLsite",
+    "Concurrent image downloads": "การดาวน์โหลดรูปภาพพร้อมกัน",
+    ":count image at a time|:count images at a time": "พร้อมกัน :count รูป",
+    "Custom concurrent downloads": "จำนวนการดาวน์โหลดพร้อมกันแบบกำหนดเอง",
+    "Save image download setting": "บันทึกการตั้งค่าการดาวน์โหลดรูปภาพ",
+    "DLsite image download setting saved.": "บันทึกการตั้งค่าการดาวน์โหลดรูปภาพ DLsite แล้ว",
+    "DLsite image download setting reset to default.": "รีเซ็ตการตั้งค่าการดาวน์โหลดรูปภาพ DLsite เป็นค่าเริ่มต้นแล้ว"
 }

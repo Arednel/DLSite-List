@@ -995,5 +995,13 @@
     "Added": "Додано",
     "No longer fetched": "Більше не отримується",
     "New tags": "Нові теги",
-    "No longer fetched tags": "Теги більше не отримуються"
+    "No longer fetched tags": "Теги більше не отримуються",
+    "DLsite Image Downloads": "Завантаження зображень DLsite",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "Виберіть, скільки обкладинок і прикладів зображень завантажувати одночасно під час отримання з DLsite.",
+    "Concurrent image downloads": "Одночасне завантаження зображень",
+    ":count image at a time|:count images at a time": ":count зображення за раз|:count зображення за раз|:count зображень за раз",
+    "Custom concurrent downloads": "Власна кількість одночасних завантажень",
+    "Save image download setting": "Зберегти налаштування завантаження зображень",
+    "DLsite image download setting saved.": "Налаштування завантаження зображень DLsite збережено.",
+    "DLsite image download setting reset to default.": "Налаштування завантаження зображень DLsite скинуто до типового."
 }

@@ -995,5 +995,13 @@
     "Added": "Ditambahkan",
     "No longer fetched": "Tidak lagi diambil",
     "New tags": "Tag baru",
-    "No longer fetched tags": "Tag yang tidak lagi diambil"
+    "No longer fetched tags": "Tag yang tidak lagi diambil",
+    "DLsite Image Downloads": "Unduhan Gambar DLsite",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "Pilih berapa banyak gambar sampul dan gambar contoh yang diunduh secara bersamaan saat mengambil data dari DLsite.",
+    "Concurrent image downloads": "Unduhan gambar bersamaan",
+    ":count image at a time|:count images at a time": ":count gambar sekaligus",
+    "Custom concurrent downloads": "Unduhan bersamaan kustom",
+    "Save image download setting": "Simpan pengaturan unduhan gambar",
+    "DLsite image download setting saved.": "Pengaturan unduhan gambar DLsite disimpan.",
+    "DLsite image download setting reset to default.": "Pengaturan unduhan gambar DLsite direset ke default."
 }

@@ -114,6 +114,7 @@ docker compose --env-file docker/.env.docker -f compose.dev.yaml exec app php ar
 
 Requirements:
 - PHP 8.3
+  - Required extensions: `pdo_mysql`, `gd` (with JPEG, PNG, GIF, and WebP support), `curl`, `zip`, `fileinfo`, `mbstring`, `openssl`, `ctype`, `dom`, `filter`, `hash`, `iconv`, `json`, `libxml`, `pcre`, `session`, `tokenizer`
 - A web server configured to run PHP, for example Apache or Nginx
 - Composer
 - MySQL 8
@@ -610,6 +611,22 @@ Disabled:
 Enabled:
 - works with a stored announcement date -> `announce/` URL
 - works without an announcement date -> regular `work/` URL
+
+#### DLsite Image Downloads
+
+Default: `4`
+
+Choices:
+- `1`
+- `2`
+- `4`
+- `8`
+- `16`
+- `32`
+
+A custom positive integer is also accepted.
+
+Controls how many cover and sample images are downloaded concurrently per work during Quick Add, Bulk Import, and Refetch.
 
 #### Add/Edit Modals
 

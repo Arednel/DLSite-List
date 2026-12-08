@@ -995,5 +995,13 @@
     "Added": "Idinagdag",
     "No longer fetched": "Hindi na fetched",
     "New tags": "Mga bagong tag",
-    "No longer fetched tags": "Mga tag na hindi na fetched"
+    "No longer fetched tags": "Mga tag na hindi na fetched",
+    "DLsite Image Downloads": "Mga Pag-download ng Larawan sa DLsite",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "Piliin kung ilang larawan ng pabalat at sample ang sabay-sabay na ida-download kapag kumukuha mula sa DLsite.",
+    "Concurrent image downloads": "Sabay-sabay na pag-download ng larawan",
+    ":count image at a time|:count images at a time": ":count larawan nang sabay-sabay",
+    "Custom concurrent downloads": "Custom na sabay-sabay na pag-download",
+    "Save image download setting": "I-save ang setting ng pag-download ng larawan",
+    "DLsite image download setting saved.": "Na-save na ang setting ng pag-download ng larawan sa DLsite.",
+    "DLsite image download setting reset to default.": "Na-reset sa default ang setting ng pag-download ng larawan sa DLsite."
 }

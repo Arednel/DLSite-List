@@ -995,5 +995,13 @@
     "Added": "Dodane",
     "No longer fetched": "Już nie pobierane",
     "New tags": "Nowe tagi",
-    "No longer fetched tags": "Tagi już nie pobierane"
+    "No longer fetched tags": "Tagi już nie pobierane",
+    "DLsite Image Downloads": "Pobieranie obrazów z DLsite",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "Wybierz, ile okładek i przykładowych obrazów pobierać jednocześnie podczas pobierania danych z DLsite.",
+    "Concurrent image downloads": "Jednoczesne pobieranie obrazów",
+    ":count image at a time|:count images at a time": ":count obraz naraz|:count obrazy naraz|:count obrazów naraz",
+    "Custom concurrent downloads": "Własna liczba jednoczesnych pobrań",
+    "Save image download setting": "Zapisz ustawienie pobierania obrazów",
+    "DLsite image download setting saved.": "Zapisano ustawienie pobierania obrazów z DLsite.",
+    "DLsite image download setting reset to default.": "Przywrócono domyślne ustawienie pobierania obrazów z DLsite."
 }

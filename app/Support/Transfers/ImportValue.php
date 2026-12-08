@@ -53,6 +53,7 @@ final class ImportValue
             'dlsite_rating_5' => __('Up to 5'),
             'dlsite_rating_10' => __('Up to 10'),
             'dlsite_rating_count' => __('Vote count'),
+            'dlsite_image_download_concurrency' => __('DLsite Image Downloads'),
             'memberships' => __('Tags in Groups'),
             'relationships' => __('Parent Tags'),
             'user_css' => __('Custom CSS style'),

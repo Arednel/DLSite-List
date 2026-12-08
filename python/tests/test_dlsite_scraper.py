@@ -264,7 +264,6 @@ class DLSiteScraperOutputTest(unittest.TestCase):
         arguments = SimpleNamespace(
             work_id="VJ015443",
             json_output="unused/work.json",
-            image_output=None,
             locale_config='{"canonical":"future","locales":{"future":"future_API","en":"en_US"}}',
         )
         with (
@@ -289,7 +288,7 @@ class DLSiteScraperOutputTest(unittest.TestCase):
             {"future": "future_API", "en": "en_US"},
         )
         self.assertEqual(
-            {"product_id", "json_path", "downloaded_images", "failed_images"},
+            {"product_id", "json_path"},
             set(manifest),
         )
         self.assertEqual("VJ015443", manifest["product_id"])

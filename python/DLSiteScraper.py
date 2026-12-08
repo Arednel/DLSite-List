@@ -7,12 +7,9 @@ import re
 import sys
 from enum import Enum
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
 
-import requests
 from dlsite_async import DlsiteAPI
 from dlsite_async.work import WorkOption, WorkType
-from PIL import Image
 
 from weekly_logging import WeeklyFileHandler
 
@@ -35,7 +32,6 @@ def parse_arguments(argv=None):
     parser.add_argument("--json-output", required=True)
     parser.add_argument("--log-directory", required=True)
     parser.add_argument("--locale-config", required=True)
-    parser.add_argument("--image-output")
     return parser.parse_args(argv)
 
 
@@ -141,103 +137,6 @@ async def fetch_work_data(work_id, locales):
     return works
 
 
-def require_https_image_url(url):
-    if not isinstance(url, str):
-        raise ValueError("Image URL must be a valid HTTPS URL")
-
-    try:
-        parts = urlsplit(url)
-    except ValueError as error:
-        raise ValueError(f"Invalid image URL: {error}") from error
-
-    if parts.scheme.lower() != "https":
-        raise ValueError(f"Image URL must use HTTPS: {url}")
-
-    if not parts.hostname:
-        raise ValueError(f"Image URL must include a hostname: {url}")
-
-
-def normalize_image_url(url):
-    if not isinstance(url, str):
-        raise ValueError("Image URL must be a valid HTTPS URL")
-
-    url = url.strip()
-
-    # Fix protocol-relative and site-relative URLs
-    if url.startswith("//"):
-        url = "https:" + url
-    elif url.startswith("/"):
-        url = "https://www.dlsite.com" + url
-
-    require_https_image_url(url)
-
-    return url
-
-
-def validate_image_redirect(response, *args, **kwargs):
-    if not response.is_redirect:
-        return response
-
-    location = response.headers.get("Location")
-    if location:
-        try:
-            require_https_image_url(urljoin(response.url, location))
-        except ValueError:
-            response.close()
-            raise
-
-    return response
-
-
-def download_image(url, save_path):
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/115.0.0.0 Safari/537.36"
-        )
-    }
-
-    temporary_path = save_path.with_name(f"{save_path.name}.part")
-
-    try:
-        url = normalize_image_url(url)
-        logging.debug(f"Downloading {url}")
-        with requests.get(
-            url,
-            stream=True,
-            timeout=15,
-            headers=headers,
-            hooks={"response": validate_image_redirect},
-        ) as response:
-            response.raise_for_status()
-
-            save_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(temporary_path, "wb") as file:
-                for chunk in response.iter_content(8192):
-                    file.write(chunk)
-
-        if os.path.getsize(temporary_path) == 0:
-            raise IOError("Downloaded file is empty")
-
-        try:
-            with Image.open(temporary_path) as image:
-                image.verify()
-            with Image.open(temporary_path) as image:
-                image.load()
-        except Exception as error:
-            raise IOError(f"Corrupted or incomplete image: {error}")
-
-        os.replace(temporary_path, save_path)
-        logging.info(f"Downloaded {url} → {save_path}")
-        return True
-    except Exception as error:
-        if temporary_path.exists():
-            temporary_path.unlink()
-        logging.warning(f"Download failed for {url}: {error}")
-        return False
-
-
 def map_known_error(error_message: str, work_id: str):
     """
     Returns (user_message, exit_code) for known errors, else None.
@@ -258,27 +157,6 @@ def map_known_error(error_message: str, work_id: str):
     return None
 
 
-def fetch_images(work, image_output):
-    downloaded_images = []
-    failed_images = []
-    image_output.mkdir(parents=True, exist_ok=True)
-    image_targets = [
-        ("cover.jpg", work.get("work_image")),
-        *[
-            (f"sample_{index}.jpg", url)
-            for index, url in enumerate(work.get("sample_images") or [], start=1)
-        ],
-    ]
-
-    for filename, url in image_targets:
-        if url and download_image(url, image_output / filename):
-            downloaded_images.append(filename)
-        else:
-            failed_images.append(filename)
-
-    return downloaded_images, failed_images
-
-
 def run(arguments):
     canonical_locale, locale_config = parse_locale_config(arguments.locale_config)
     works = asyncio.run(fetch_work_data(arguments.work_id, locale_config))
@@ -297,23 +175,12 @@ def run(arguments):
     with open(json_output, "w", encoding="utf-8") as f:
         json.dump(combined, f, ensure_ascii=False, indent=2)
 
-    downloaded_images = []
-    failed_images = []
-
-    if arguments.image_output:
-        downloaded_images, failed_images = fetch_images(
-            canonical,
-            Path(arguments.image_output),
-        )
-
     product_id = canonical.get("product_id") or arguments.work_id
     logging.info(f"{product_id} completed")
 
     return {
         "product_id": product_id,
         "json_path": str(json_output),
-        "downloaded_images": downloaded_images,
-        "failed_images": failed_images,
     }
 
 

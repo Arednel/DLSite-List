@@ -51,13 +51,14 @@ Tag and contributor data is loaded only when the current visible fields need it.
 1. `StoreProductRequest` validates submitted form data.
 2. `ProductController` builds a `DLSiteProductImportInput` snapshot from the validated values and Quick Add layout.
 3. `DLSiteProductImporter` requests the product through `DLSiteWorkFetcher`.
-4. `DLSiteWorkFetcher` calls the Python scraper through `DLSitePythonRunner` with the requested languages and JSON, image, and log destinations.
-5. PHP owns the fetch retry loop and validates the scraper result.
-6. Scraped metadata is converted by `DLSiteWorkData`; explicit visible Quick Add values override the fetched values where supported.
-7. `DLSiteProductImporter` creates the Product, persists only successfully downloaded cover/sample image paths, and synchronizes tags/contributors.
-8. The created work returns to the appropriate Index destination.
+4. `DLSiteWorkFetcher` calls the Python scraper through `DLSitePythonRunner` with the requested languages and JSON and log destinations.
+5. PHP owns the metadata retry loop, validates the scraper manifest and JSON result, and parses metadata through `DLSiteWorkData`.
+6. When images are requested, `DLSiteImageFetcher` downloads cover and sample images concurrently via Laravel's HTTP pool using the configured concurrency setting, validates HTTPS-only URLs and redirects, verifies downloaded image integrity, and retries only failed images.
+7. Explicit visible Quick Add values override the fetched values where supported.
+8. `DLSiteProductImporter` creates the Product, persists only successfully downloaded cover/sample image paths, and synchronizes tags/contributors.
+9. The created work returns to the appropriate Index destination.
 
-A failed cover download is stored as no cover, and failed sample downloads are omitted from the saved sample list. The fetcher can retry a failed DLsite fetch up to five times. Python does not own a second retry loop.
+A failed cover download is stored as no cover, and failed sample downloads are omitted from the saved sample list. PHP can retry failed metadata fetches up to five times and retries only failed individual images up to five times without re-running the Python scraper. Python does not own a retry loop.
 
 The Quick Add field layout controls which user-editable override rows are submitted. Hidden DLsite metadata such as age, product format, DLsite rating, circle, publisher, brand, contributors, and descriptions can still be populated from scraped data.
 
@@ -65,7 +66,7 @@ The main DLsite `Product Format` is stored first; only SND (Voice), MS2 (Music),
 
 #### DLsite Work Data Mapping
 
-`DlsiteLanguage` defines the supported metadata languages and maps each to its `dlsite-async` locale. PHP always requests Japanese and tells the Python scraper which additional locales to fetch. The scraper writes one document per language under `locales` and uses Japanese for images. PHP also reads the historical `japanese` and `english` sections in saved scraper responses.
+`DlsiteLanguage` defines the supported metadata languages and maps each to its `dlsite-async` locale. PHP always requests Japanese and tells the Python scraper which additional locales to fetch. The scraper writes one document per language under `locales`, and Laravel downloads images from the Japanese image URLs. PHP also reads the historical `japanese` and `english` sections in saved scraper responses.
 
 `DLSiteWorkData` maps the scraper response to Product fields. Shared metadata comes from the Japanese document. Title, Description, and fetched Tags come from each fetched locale. A fetched title or description that matches its Japanese counterpart is treated as a missing translation.
 
@@ -312,7 +313,7 @@ Static application assets under `public/` remain directly web-accessible and are
 
 Laravel is the application boundary: it owns state, validation, persistence, authentication, HTTP handling, and background jobs. Livewire handles interactive UI state, Blade renders views, and JavaScript is limited to browser-side interactions.
 
-Python retrieves and prepares DLsite metadata and images. It runs as a subprocess invoked by Laravel rather than as an independent web service.
+Python retrieves and prepares DLsite metadata. It runs as a subprocess invoked by Laravel rather than as an independent web service. Laravel downloads and verifies DLsite cover and sample images directly through `DLSiteImageFetcher`.
 
 ### Docker Startup
 
@@ -375,6 +376,7 @@ Settings components include:
 - `AutocompleteSettings`
 - `AutoSeriesSettings`
 - `DlsiteLinkSettings`
+- `DlsiteImageDownloadConcurrencySettings`
 - `OptionalProductStatusesSettings`
 - `RatingSettings`
 - `ThemeSettings`
@@ -412,6 +414,7 @@ Tags/contributors:
 
 DLsite:
 - `DLSitePythonRunner`
+- `DLSiteImageFetcher`
 - `DLSiteWorkFetcher`
 - `DLSiteWorkData`
 - `DLSiteRating`

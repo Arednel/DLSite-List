@@ -995,5 +995,13 @@
     "Added": "Tillagd",
     "No longer fetched": "Hämtas inte längre",
     "New tags": "Nya taggar",
-    "No longer fetched tags": "Taggar som inte längre hämtas"
+    "No longer fetched tags": "Taggar som inte längre hämtas",
+    "DLsite Image Downloads": "DLsite-bildnedladdningar",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "Välj hur många omslags- och exempelbilder som ska laddas ner samtidigt vid hämtning från DLsite.",
+    "Concurrent image downloads": "Samtidiga bildnedladdningar",
+    ":count image at a time|:count images at a time": ":count bild åt gången|:count bilder åt gången",
+    "Custom concurrent downloads": "Anpassade samtidiga nedladdningar",
+    "Save image download setting": "Spara inställning för bildnedladdning",
+    "DLsite image download setting saved.": "Inställning för DLsite-bildnedladdning sparad.",
+    "DLsite image download setting reset to default.": "Inställning för DLsite-bildnedladdning återställd till standard."
 }

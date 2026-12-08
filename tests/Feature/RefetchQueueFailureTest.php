@@ -115,10 +115,12 @@ class RefetchQueueFailureTest extends TestCase
                         DlsiteLanguage::English->value => 'en_US',
                     ],
                 ],
-                null,
                 RefetchService::FETCH_PROCESS_TIMEOUT_SECONDS,
             )
-            ->andReturn(Process::result(output: '{"failed_images":[]}'));
+            ->andReturn(Process::result(output: json_encode([
+                'product_id' => $second->product_id,
+                'json_path' => $jsonPath,
+            ], JSON_THROW_ON_ERROR)));
         File::partialMock()->shouldReceive('isFile')->with($jsonPath)->andReturnTrue();
         File::shouldReceive('json')->with($jsonPath)->andReturn([
             'locales' => [

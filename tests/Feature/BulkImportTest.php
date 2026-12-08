@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
@@ -297,7 +298,7 @@ class BulkImportTest extends TestCase
         Storage::fake('local');
         Storage::fake('public');
         Process::fake([
-            '*' => Process::result(output: '{"failed_images":[]}'),
+            '*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}'),
         ])->preventStrayProcesses();
 
         Option::setRatingScale(RatingScale::Five);
@@ -523,7 +524,7 @@ class BulkImportTest extends TestCase
         Storage::fake('local');
         Storage::fake('public');
         Process::fake([
-            '*' => Process::result(output: '{"failed_images":[]}'),
+            '*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}'),
         ])->preventStrayProcesses();
 
         $productCode = 'RJ000000303';
@@ -566,7 +567,7 @@ class BulkImportTest extends TestCase
         Storage::fake('local');
         Storage::fake('public');
         Process::fake([
-            '*' => Process::result(output: '{"failed_images":[]}'),
+            '*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}'),
         ])->preventStrayProcesses();
 
         $productCode = 'RJ000000306';
@@ -609,7 +610,7 @@ class BulkImportTest extends TestCase
         Storage::fake('local');
         Storage::fake('public');
         Process::fake([
-            '*' => Process::result(output: '{"failed_images":[]}'),
+            '*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}'),
         ])->preventStrayProcesses();
 
         $productCode = 'RJ000000307';
@@ -667,7 +668,7 @@ class BulkImportTest extends TestCase
         Storage::fake('local');
         Storage::fake('public');
         Process::fake([
-            '*' => Process::result(output: '{"failed_images":[]}'),
+            '*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}'),
         ])->preventStrayProcesses();
 
         $productCode = $changed === 'item' ? 'RJ000000308' : 'RJ000000309';
@@ -759,7 +760,7 @@ class BulkImportTest extends TestCase
         Storage::fake('local');
         Storage::fake('public');
         Process::fake([
-            '*' => Process::result(output: '{"failed_images":[]}'),
+            '*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}'),
         ])->preventStrayProcesses();
 
         $productCode = 'RJ000000401';
@@ -809,7 +810,7 @@ class BulkImportTest extends TestCase
         Storage::fake('local');
         Storage::fake('public');
         Process::fake([
-            '*' => Process::result(output: '{"failed_images":[]}'),
+            '*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}'),
         ])->preventStrayProcesses();
 
         $productCode = 'RJ000000406';
@@ -848,7 +849,7 @@ class BulkImportTest extends TestCase
         Storage::fake('local');
         Storage::fake('public');
         Process::fake([
-            '*' => Process::result(output: '{"failed_images":[]}'),
+            '*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}'),
         ])->preventStrayProcesses();
 
         $productCode = 'RJ000000403';
@@ -876,7 +877,7 @@ class BulkImportTest extends TestCase
         Storage::fake('local');
         Storage::fake('public');
         Process::fake([
-            '*' => Process::result(output: '{"failed_images":[]}'),
+            '*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}'),
         ])->preventStrayProcesses();
 
         $productCode = 'RJ000000404';
@@ -904,7 +905,7 @@ class BulkImportTest extends TestCase
         Storage::fake('local');
         Storage::fake('public');
         Process::fake([
-            '*' => Process::result(output: '{"failed_images":[]}'),
+            '*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}'),
         ])->preventStrayProcesses();
 
         $productCode = 'RJ000000405';
@@ -936,12 +937,21 @@ class BulkImportTest extends TestCase
         Storage::fake('local');
         Storage::fake('public');
         Process::fake([
-            '*' => Process::result(output: '{"failed_images":["cover.jpg","sample_1.jpg"]}'),
+            '*' => Process::result(output: '{"product_id":"RJ000000402","json_path":"work.json"}'),
         ])->preventStrayProcesses();
+        $png = $this->validPngBytes();
+        Http::fake([
+            'https://img.dlsite.jp/cover.jpg' => Http::response('', 500),
+            'https://img.dlsite.jp/sample-one.jpg' => Http::response('', 500),
+            'https://img.dlsite.jp/sample-two.jpg' => Http::response($png, 200),
+        ])->preventStrayRequests();
         $productCode = 'RJ000000402';
         $payload = $this->scrapedWorkPayload($productCode);
-        $payload['japanese']['work_image'] = 'cover-url';
-        $payload['japanese']['sample_images'] = ['sample-one-url', 'sample-two-url'];
+        $payload['japanese']['work_image'] = 'https://img.dlsite.jp/cover.jpg';
+        $payload['japanese']['sample_images'] = [
+            'https://img.dlsite.jp/sample-one.jpg',
+            'https://img.dlsite.jp/sample-two.jpg',
+        ];
         Storage::disk('local')->put(
             "Works/{$productCode}.json",
             json_encode($payload, JSON_THROW_ON_ERROR),
@@ -963,6 +973,15 @@ class BulkImportTest extends TestCase
         $product = Product::findOrFail($productCode);
         $this->assertNull($product->work_image);
         $this->assertSame(["storage/Works/{$productCode}/sample_2.jpg"], $product->sample_images);
+    }
+
+    private function validPngBytes(): string
+    {
+        $image = imagecreatetruecolor(8, 8);
+        ob_start();
+        imagepng($image);
+
+        return (string) ob_get_clean();
     }
 
     /** @return array{0: BulkImportRun, 1: \App\Models\BulkImportItem} */

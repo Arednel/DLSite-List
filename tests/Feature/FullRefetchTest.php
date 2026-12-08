@@ -22,6 +22,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
@@ -457,8 +458,7 @@ class FullRefetchTest extends TestCase
         Process::fake([
             '*' => Process::result(output: json_encode([
                 'product_id' => $product->id,
-                'downloaded_images' => [],
-                'failed_images' => [],
+                'json_path' => $stagedPath,
             ], JSON_THROW_ON_ERROR)),
         ])->preventStrayProcesses();
 
@@ -477,7 +477,7 @@ class FullRefetchTest extends TestCase
     public function test_refetch_applies_title_description_and_tags_only_for_the_selected_language(DlsiteLanguage $selected): void
     {
         Storage::fake('local');
-        Process::fake(['*' => Process::result(output: '{"failed_images":[]}')])->preventStrayProcesses();
+        Process::fake(['*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}')])->preventStrayProcesses();
         $stored = $this->workLocales('RJ123456', 'Stored');
         $product = $this->createLocalizedWork($stored);
         $incoming = $this->workLocales($product->id, 'Fetched');
@@ -514,18 +514,20 @@ class FullRefetchTest extends TestCase
             'japanese' => [
                 'product_id' => $product->id,
                 'work_name' => 'New Title',
-                'work_image' => 'cover-url',
-                'sample_images' => ['sample-url'],
+                'work_image' => 'https://img.dlsite.jp/cover.jpg',
+                'sample_images' => ['https://img.dlsite.jp/sample-1.jpg'],
             ],
             'english' => [],
         ], JSON_THROW_ON_ERROR));
         Process::fake([
             '*' => Process::result(output: json_encode([
                 'product_id' => $product->id,
-                'downloaded_images' => [],
-                'failed_images' => ['cover.jpg', 'sample_1.jpg'],
+                'json_path' => $stagedPath,
             ], JSON_THROW_ON_ERROR)),
         ])->preventStrayProcesses();
+        Http::fake([
+            'https://img.dlsite.jp/*' => Http::response('', 500),
+        ])->preventStrayRequests();
 
         app(RefetchService::class)->fetchAndRecordResult($result, ['ja', 'en']);
 
@@ -538,7 +540,8 @@ class FullRefetchTest extends TestCase
             'refetch.image.cover_download_failed',
             'refetch.image.sample_download_failed',
         ], collect($result->warnings)->pluck('key')->all());
-        Process::assertRanTimes(fn(): bool => true, 5);
+        Process::assertRanTimes(fn(): bool => true, 1);
+        Http::assertSentCount(10);
     }
 
     public function test_tabs_apply_incrementally_and_json_is_promoted_only_when_finished(): void
@@ -738,7 +741,7 @@ class FullRefetchTest extends TestCase
     public function test_refetch_can_apply_a_distinct_fetched_title_while_keeping_the_matching_stored_japanese_title(): void
     {
         Storage::fake('local');
-        Process::fake(['*' => Process::result(output: '{"failed_images":[]}')])->preventStrayProcesses();
+        Process::fake(['*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}')])->preventStrayProcesses();
         $product = Product::factory()->withTitles('Previous title', null)->create();
         $service = app(RefetchService::class);
         $run = $service->createRun([$product->id], false);
@@ -759,7 +762,7 @@ class FullRefetchTest extends TestCase
     public function test_refetch_clears_localized_fields_matching_japanese_when_approved(): void
     {
         Storage::fake('local');
-        Process::fake(['*' => Process::result(output: '{"failed_images":[]}')])->preventStrayProcesses();
+        Process::fake(['*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}')])->preventStrayProcesses();
         $product = Product::factory()->withTitles('Old Title', 'Optional English title')
             ->withEnglishDescription('Optional English description')->create(['description' => 'Old Description']);
         $fields = ['work_name' => 'Old Title', 'description' => 'Old Description'];

@@ -995,5 +995,13 @@
     "Added": "Добавлено",
     "No longer fetched": "Больше нет среди тегов DLsite",
     "New tags": "Новые теги",
-    "No longer fetched tags": "Теги, которых больше нет на DLsite"
+    "No longer fetched tags": "Теги, которых больше нет на DLsite",
+    "DLsite Image Downloads": "Загрузка изображений DLsite",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "Выберите, сколько обложек и изображений-примеров загружать одновременно при получении данных с DLsite.",
+    "Concurrent image downloads": "Одновременная загрузка изображений",
+    ":count image at a time|:count images at a time": ":count изображение за раз|:count изображения за раз|:count изображений за раз",
+    "Custom concurrent downloads": "Своё количество одновременных загрузок",
+    "Save image download setting": "Сохранить настройку загрузки изображений",
+    "DLsite image download setting saved.": "Настройка загрузки изображений DLsite сохранена.",
+    "DLsite image download setting reset to default.": "Настройка загрузки изображений DLsite сброшена по умолчанию."
 }

@@ -995,5 +995,13 @@
     "Added": "Adicionado",
     "No longer fetched": "Não é mais recuperado",
     "New tags": "Novas tags",
-    "No longer fetched tags": "Tags que não são mais recuperadas"
+    "No longer fetched tags": "Tags que não são mais recuperadas",
+    "DLsite Image Downloads": "Downloads de imagens do DLsite",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "Escolha quantas imagens de capa e de amostra baixar simultaneamente ao buscar no DLsite.",
+    "Concurrent image downloads": "Downloads simultâneos de imagens",
+    ":count image at a time|:count images at a time": ":count imagem por vez|:count imagens por vez",
+    "Custom concurrent downloads": "Downloads simultâneos personalizados",
+    "Save image download setting": "Salvar configuração de download de imagens",
+    "DLsite image download setting saved.": "Configuração de download de imagens do DLsite salva.",
+    "DLsite image download setting reset to default.": "Configuração de download de imagens do DLsite redefinida para o padrão."
 }

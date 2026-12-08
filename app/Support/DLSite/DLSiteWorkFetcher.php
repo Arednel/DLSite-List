@@ -17,6 +17,7 @@ final class DLSiteWorkFetcher
 
     public function __construct(
         private readonly DLSitePythonRunner $runner,
+        private readonly DLSiteImageFetcher $imageFetcher,
     ) {}
 
     /** @param list<string>|null $languages */
@@ -29,15 +30,14 @@ final class DLSiteWorkFetcher
     ): DLSiteFetchResult {
         $localeConfig = $this->localeConfig($languages);
         $lastResult = null;
-        $lastFetch = null;
-        $lastRaw = null;
+        $workData = null;
+        $raw = null;
 
         for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
             $lastResult = $this->runner->fetchWork(
                 $workId,
                 $jsonPath,
                 $localeConfig,
-                $imageDirectory,
                 $processTimeoutSeconds,
             );
 
@@ -45,7 +45,7 @@ final class DLSiteWorkFetcher
                 continue;
             }
 
-            $failedImages = $this->failedImages($lastResult);
+            $this->validateManifest($lastResult);
 
             if (! File::isFile($jsonPath)) {
                 throw new RuntimeException('dlsite.fetch.json_missing');
@@ -57,28 +57,21 @@ final class DLSiteWorkFetcher
                 throw new RuntimeException('dlsite.fetch.invalid_json');
             }
 
-            $lastFetch = new DLSiteFetchResult(
-                workData: DLSiteWorkData::fromArray($raw, $workId),
-                failedImages: $failedImages,
-            );
-            $lastRaw = $raw;
-
-            if (! $lastFetch->hasImageFailures()) {
-                break;
-            }
+            $workData = DLSiteWorkData::fromArray($raw, $workId);
+            break;
         }
 
-        if ($lastFetch !== null) {
-            // Resolve once, after the translation's image retry cycle finishes.
-            $original = $this->fetchOriginal($workId, $lastRaw, $jsonPath, $processTimeoutSeconds);
+        if ($workData !== null) {
+            $failedImages = $imageDirectory !== null
+                ? $this->imageFetcher->fetch($workData, $imageDirectory)
+                : [];
 
-            if ($original === null) {
-                return $lastFetch;
-            }
+            // Resolve once, after the translation's metadata and image downloads finish.
+            $original = $this->fetchOriginal($workId, $raw, $jsonPath, $processTimeoutSeconds);
 
             return new DLSiteFetchResult(
-                workData: DLSiteWorkData::fromArray($lastRaw, $workId, $original),
-                failedImages: $lastFetch->failedImages,
+                workData: $original === null ? $workData : DLSiteWorkData::fromArray($raw, $workId, $original),
+                failedImages: $failedImages,
             );
         }
 
@@ -133,14 +126,13 @@ final class DLSiteWorkFetcher
                 $originalId,
                 $outputPath,
                 $this->localeConfig([DlsiteLanguage::Japanese->value]),
-                null,
                 $timeout,
             );
             if ($result->failed()) {
                 throw new RuntimeException($this->failureMessage($result));
             }
 
-            $this->failedImages($result);
+            $this->validateManifest($result);
             if (! File::isFile($outputPath)) {
                 throw new RuntimeException('Original fetch did not create JSON.');
             }
@@ -196,22 +188,19 @@ final class DLSiteWorkFetcher
         ];
     }
 
-    /**
-     * @return list<string>
-     */
-    private function failedImages(ProcessResult $result): array
+    private function validateManifest(ProcessResult $result): void
     {
         $manifest = json_decode(trim($result->output()), true);
 
         if (
             ! is_array($manifest)
-            || ! isset($manifest['failed_images'])
-            || ! is_array($manifest['failed_images'])
+            || ! is_string($manifest['product_id'] ?? null)
+            || trim($manifest['product_id']) === ''
+            || ! is_string($manifest['json_path'] ?? null)
+            || trim($manifest['json_path']) === ''
         ) {
             throw new RuntimeException('dlsite.fetch.invalid_manifest');
         }
-
-        return array_values($manifest['failed_images']);
     }
 
     private function failureMessage(?ProcessResult $result): string

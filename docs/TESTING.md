@@ -245,6 +245,9 @@ The Docker `tests` service is one-off and does not start during normal applicati
   - safe full-image links
   - conditional script/dialog output
 
+`tests/Feature/DlsiteImageDownloadConcurrencySettingsTest.php`
+- Covers the DLsite Image Downloads concurrency setting: default value (`4`), fixed presets (`1`, `2`, `4`, `8`, `16`, `32`), custom positive integers, rejection of invalid modes (including `unlimited`) and custom values, reset confirmation/cancellation, global Options reset, locale pluralization, and `PortableOptions` validation/round-trip.
+
 `tests/Feature/IndexPaginationSettingsTest.php`
 - Covers fixed, custom, and unlimited Index pagination settings and reset/default behavior.
 
@@ -557,6 +560,9 @@ The Docker `tests` service is one-off and does not start during normal applicati
 
 #### DLsite Support
 
+`tests/Unit/Support/DLSite/DLSiteImageFetcherTest.php`
+- Covers concurrent image downloads via Laravel's HTTP pool, URL normalization to HTTPS, rejection of HTTP and hostless URLs before sending requests, Guzzle redirect enforcement rejecting HTTPS-to-HTTP downgrades while allowing cross-host HTTPS redirects, per-image retries without re-downloading already valid images, deterministic failure ordering, and strict image integrity verification (empty bodies, `Content-Length` mismatches, non-image payloads, truncated JPEG/PNG/WebP/GIF files, and valid format acceptance).
+
 `tests/Unit/Support/DLSite/DLSitePythonRunnerTest.php`
 - Covers the Python process command, including locale mappings, output paths, executable, timeout, and log retention.
 
@@ -618,15 +624,6 @@ Covers the Python scraper’s locale requests, Product Format handling, and seri
 - serialization of `translation_info`, including the fallback original work ID
 - known DLsite fetch failures map to stable semantic application error codes
 
-#### `python/tests/test_image_https.py`
-
-Covers image download URL handling:
-- normalization of protocol-relative and site-relative URLs to HTTPS
-- HTTPS requests and redirects without host restrictions
-- rejection of HTTP URLs, insecure redirects, and missing hostnames
-- failed-image reporting for rejected URLs
-- successful HTTPS image downloads
-
 #### `python/tests/test_weekly_logging.py`
 
 Covers Python weekly logging parity with Laravel:
@@ -648,6 +645,7 @@ The suite intentionally uses framework fakes for external/destructive boundaries
 - Bulk Import tests use `Bus::fake()`, `Process::fake()`, fake storage, and direct queued-job execution for item-state contracts
 - Library Import / Export tests use fake private/public storage and a fake bus where appropriate, while creating and reading real ZIP archives
 - scraper-process tests use `Process::fake()` and `Process::preventStrayProcesses()`, including the finite scraper timeout behavior and exit-code failure classification
+- DLsite image download tests use `Http::fake()`, `Http::preventStrayRequests()`, and Guzzle `MockHandler` middleware for redirect-protocol verification
 - Livewire component tests use `Livewire::test()`
 - Feature tests use `RefreshDatabase`
 

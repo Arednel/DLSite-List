@@ -14,7 +14,7 @@ RUN apt-get update && apt-get install -y  \
     libzip-dev \
     unzip \
     --no-install-recommends \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install pdo_mysql -j$(nproc) gd zip    
 
 # Use the default production configuration for PHP runtime arguments

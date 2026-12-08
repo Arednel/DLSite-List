@@ -995,5 +995,13 @@
     "Added": "추가됨",
     "No longer fetched": "더 이상 가져오지 않음",
     "New tags": "새 태그",
-    "No longer fetched tags": "더 이상 가져오지 않는 태그"
+    "No longer fetched tags": "더 이상 가져오지 않는 태그",
+    "DLsite Image Downloads": "DLsite 이미지 다운로드",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "DLsite에서 가져올 때 표지 및 샘플 이미지를 동시에 몇 장씩 다운로드할지 선택합니다.",
+    "Concurrent image downloads": "동시 이미지 다운로드 수",
+    ":count image at a time|:count images at a time": "한 번에 :count장",
+    "Custom concurrent downloads": "사용자 지정 동시 다운로드 수",
+    "Save image download setting": "이미지 다운로드 설정 저장",
+    "DLsite image download setting saved.": "DLsite 이미지 다운로드 설정이 저장되었습니다.",
+    "DLsite image download setting reset to default.": "DLsite 이미지 다운로드 설정이 기본값으로 재설정되었습니다."
 }

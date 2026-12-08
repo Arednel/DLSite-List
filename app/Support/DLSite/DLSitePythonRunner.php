@@ -15,7 +15,6 @@ class DLSitePythonRunner
         string $workId,
         string $jsonPath,
         array $localeConfig,
-        ?string $imageDirectory = null,
         ?int $timeoutSeconds = null,
     ): ProcessResult {
         $arguments = [
@@ -28,11 +27,6 @@ class DLSitePythonRunner
             '--locale-config',
             json_encode($localeConfig, JSON_THROW_ON_ERROR),
         ];
-
-        if ($imageDirectory !== null) {
-            $arguments[] = '--image-output';
-            $arguments[] = $imageDirectory;
-        }
 
         return $this->runScript('DLSiteScraper.py', $arguments, $timeoutSeconds);
     }

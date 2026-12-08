@@ -995,5 +995,13 @@
     "Added": "Adăugat",
     "No longer fetched": "Nu mai este obținut",
     "New tags": "Etichete noi",
-    "No longer fetched tags": "Etichete care nu mai sunt obținute"
+    "No longer fetched tags": "Etichete care nu mai sunt obținute",
+    "DLsite Image Downloads": "Descărcări imagini DLsite",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "Alege câte imagini de copertă și de previzualizare să se descarce simultan la preluarea de pe DLsite.",
+    "Concurrent image downloads": "Descărcări simultane de imagini",
+    ":count image at a time|:count images at a time": ":count imagine odată|:count imagini odată|:count de imagini odată",
+    "Custom concurrent downloads": "Descărcări simultane personalizate",
+    "Save image download setting": "Salvează setarea de descărcare imagini",
+    "DLsite image download setting saved.": "Setarea de descărcare imagini DLsite a fost salvată.",
+    "DLsite image download setting reset to default.": "Setarea de descărcare imagini DLsite a fost resetată la valoarea implicită."
 }

@@ -995,5 +995,13 @@
     "Added": "Дададзена",
     "No longer fetched": "Больш не атрымліваецца",
     "New tags": "Новыя тэгі",
-    "No longer fetched tags": "Тэгі, якія больш не атрымліваюцца"
+    "No longer fetched tags": "Тэгі, якія больш не атрымліваюцца",
+    "DLsite Image Downloads": "Спампоўка выяў DLsite",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "Выберыце, колькі вокладак і прыкладаў выяў спампоўваць адначасова пры атрыманні з DLsite.",
+    "Concurrent image downloads": "Адначасовая спампоўка выяў",
+    ":count image at a time|:count images at a time": ":count выява за раз|:count выявы за раз|:count выяў за раз",
+    "Custom concurrent downloads": "Уласная колькасць адначасовых спамповак",
+    "Save image download setting": "Захаваць наладу спампоўкі выяў",
+    "DLsite image download setting saved.": "Налада спампоўкі выяў DLsite захавана.",
+    "DLsite image download setting reset to default.": "Налада спампоўкі выяў DLsite скінута да стандартнай."
 }

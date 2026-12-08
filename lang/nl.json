@@ -995,5 +995,13 @@
     "Added": "Toegevoegd",
     "No longer fetched": "Niet langer opgehaald",
     "New tags": "Nieuwe tags",
-    "No longer fetched tags": "Niet langer opgehaalde tags"
+    "No longer fetched tags": "Niet langer opgehaalde tags",
+    "DLsite Image Downloads": "DLsite-afbeeldingsdownloads",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "Kies hoeveel omslag- en voorbeeldafbeeldingen gelijktijdig worden gedownload bij het ophalen van DLsite.",
+    "Concurrent image downloads": "Gelijktijdige afbeeldingsdownloads",
+    ":count image at a time|:count images at a time": ":count afbeelding tegelijk|:count afbeeldingen tegelijk",
+    "Custom concurrent downloads": "Aangepast aantal gelijktijdige downloads",
+    "Save image download setting": "Instelling voor afbeeldingsdownloads opslaan",
+    "DLsite image download setting saved.": "Instelling voor DLsite-afbeeldingsdownloads opgeslagen.",
+    "DLsite image download setting reset to default.": "Instelling voor DLsite-afbeeldingsdownloads teruggezet naar standaard."
 }

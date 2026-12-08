@@ -28,6 +28,7 @@ class OptionsGeneralTest extends TestCase
             ->assertSee('href="/options?tab=transfers"', false)
             ->assertSee('href="/options?tab=bulk-imports"', false)
             ->assertSee('Index Pagination')
+            ->assertSee('DLsite Image Downloads')
             ->assertDontSee('Overflow')
             ->assertSee('Add/Edit Modals')
             ->assertSee('Reset All Options')

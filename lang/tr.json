@@ -995,5 +995,13 @@
     "Added": "Eklendi",
     "No longer fetched": "Artık getirilmiyor",
     "New tags": "Yeni etiketler",
-    "No longer fetched tags": "Artık getirilmeyen etiketler"
+    "No longer fetched tags": "Artık getirilmeyen etiketler",
+    "DLsite Image Downloads": "DLsite Görsel İndirmeleri",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "DLsite'tan veri alınırken aynı anda kaç kapak ve örnek görselin indirileceğini seçin.",
+    "Concurrent image downloads": "Eşzamanlı görsel indirmeleri",
+    ":count image at a time|:count images at a time": "Aynı anda :count görsel",
+    "Custom concurrent downloads": "Özel eşzamanlı indirme sayısı",
+    "Save image download setting": "Görsel indirme ayarını kaydet",
+    "DLsite image download setting saved.": "DLsite görsel indirme ayarı kaydedildi.",
+    "DLsite image download setting reset to default.": "DLsite görsel indirme ayarı varsayılana sıfırlandı."
 }

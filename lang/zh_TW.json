@@ -995,5 +995,13 @@
     "Added": "已新增",
     "No longer fetched": "不再擷取",
     "New tags": "新標籤",
-    "No longer fetched tags": "不再擷取的標籤"
+    "No longer fetched tags": "不再擷取的標籤",
+    "DLsite Image Downloads": "DLsite 圖片下載",
+    "Choose how many cover and sample images to download concurrently when fetching from DLsite.": "選擇從 DLsite 取得時同時下載多少張封面與樣本圖片。",
+    "Concurrent image downloads": "同時下載圖片數",
+    ":count image at a time|:count images at a time": "同時 :count 張圖片",
+    "Custom concurrent downloads": "自訂同時下載數",
+    "Save image download setting": "儲存圖片下載設定",
+    "DLsite image download setting saved.": "已儲存 DLsite 圖片下載設定。",
+    "DLsite image download setting reset to default.": "已將 DLsite 圖片下載設定重設為預設值。"
 }

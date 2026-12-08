@@ -20,19 +20,17 @@ class DLSitePythonRunnerTest extends TestCase
         ])->preventStrayProcesses();
 
         $jsonPath = storage_path('framework/testing/work.json');
-        $imagePath = storage_path('framework/testing/images');
 
         $localeConfig = $this->defaultLocaleConfig();
         $result = app(DLSitePythonRunner::class)->fetchWork(
             'RJ123456',
             $jsonPath,
             $localeConfig,
-            $imagePath,
         );
 
         $this->assertInstanceOf(ProcessResult::class, $result);
 
-        Process::assertRan(function (PendingProcess $process) use ($jsonPath, $imagePath): bool {
+        Process::assertRan(function (PendingProcess $process) use ($jsonPath): bool {
             return $process->command === [
                 $this->expectedPythonExecutable(),
                 base_path('python/DLSiteScraper.py'),
@@ -44,15 +42,13 @@ class DLSitePythonRunnerTest extends TestCase
                 storage_path('logs'),
                 '--locale-config',
                 json_encode($this->defaultLocaleConfig(), JSON_THROW_ON_ERROR),
-                '--image-output',
-                $imagePath,
             ] && $process->environment === [
                 'LOG_RETENTION_DAYS' => '45',
             ] && $process->timeout === null;
         });
     }
 
-    public function test_it_omits_image_output_when_images_are_not_requested(): void
+    public function test_it_normalizes_invalid_log_retention_days(): void
     {
         config(['logging.retention_days' => 0]);
 
@@ -117,7 +113,6 @@ class DLSitePythonRunnerTest extends TestCase
             'RJ123456',
             storage_path('framework/testing/work.json'),
             $this->defaultLocaleConfig(),
-            null,
             RefetchService::FETCH_PROCESS_TIMEOUT_SECONDS,
         );
 

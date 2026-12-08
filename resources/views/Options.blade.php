@@ -136,6 +136,16 @@
                     <livewire:dlsite-link-settings />
 
                     <h2>
+                        <i class="fa-solid fa-download fa-fw options-section-icon" aria-hidden="true"></i>
+                        {{ __('DLsite Image Downloads') }}
+                    </h2>
+                    <p class="option-description">
+                        {{ __('Choose how many cover and sample images to download concurrently when fetching from DLsite.') }}
+                    </p>
+
+                    <livewire:dlsite-image-download-concurrency-settings />
+
+                    <h2>
                         <i class="fa-solid fa-window-restore fa-fw options-section-icon" aria-hidden="true"></i>
                         {{ __('Add/Edit Modals') }}
                     </h2>

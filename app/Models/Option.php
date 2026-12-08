@@ -55,6 +55,8 @@ class Option extends Model
 
     public const DLSITE_ANNOUNCE_LINKS_ENABLED = 'dlsite_announce_links_enabled';
 
+    public const DLSITE_IMAGE_DOWNLOAD_CONCURRENCY = 'dlsite_image_download_concurrency';
+
     public const PRODUCT_FORM_THEME = 'product_form_theme';
 
     public const USER_AUTHENTICATION_ENABLED = 'user_authentication_enabled';
@@ -127,6 +129,8 @@ class Option extends Model
 
     public const DEFAULT_INDEX_PER_PAGE = 100;
 
+    public const DEFAULT_DLSITE_IMAGE_DOWNLOAD_CONCURRENCY = 4;
+
     public const DEFAULT_OPTIONAL_PRODUCT_STATUSES = [
         'on_hold' => false,
         'dropped' => false,
@@ -140,6 +144,15 @@ class Option extends Model
         250,
         500,
         1000,
+    ];
+
+    public const FIXED_DLSITE_IMAGE_DOWNLOAD_CONCURRENCY_OPTIONS = [
+        1,
+        2,
+        4,
+        8,
+        16,
+        32,
     ];
 
     public const INDEX_TABLE_WIDTH_OPTIONS = [
@@ -200,6 +213,7 @@ class Option extends Model
         self::AUTO_SERIES_FROM_TITLE_NAME,
         self::DLSITE_AGE_APPROPRIATE_LINKS_ENABLED,
         self::DLSITE_ANNOUNCE_LINKS_ENABLED,
+        self::DLSITE_IMAGE_DOWNLOAD_CONCURRENCY,
         self::PRODUCT_FORM_THEME,
         self::USER_AUTHENTICATION_ENABLED,
         self::AUTHENTICATION_PAGE_THEME,
@@ -232,6 +246,7 @@ class Option extends Model
         self::AUTO_SERIES_FROM_TITLE_NAME,
         self::DLSITE_AGE_APPROPRIATE_LINKS_ENABLED,
         self::DLSITE_ANNOUNCE_LINKS_ENABLED,
+        self::DLSITE_IMAGE_DOWNLOAD_CONCURRENCY,
         self::PRODUCT_FORM_THEME,
         self::AUTHENTICATION_PAGE_THEME,
         self::PRODUCT_FORM_MODAL_ENABLED,
@@ -309,6 +324,7 @@ class Option extends Model
             self::AUTO_SERIES_FROM_TITLE_NAME => true,
             self::DLSITE_AGE_APPROPRIATE_LINKS_ENABLED => false,
             self::DLSITE_ANNOUNCE_LINKS_ENABLED => true,
+            self::DLSITE_IMAGE_DOWNLOAD_CONCURRENCY => self::DEFAULT_DLSITE_IMAGE_DOWNLOAD_CONCURRENCY,
             self::PRODUCT_FORM_THEME => self::PRODUCT_FORM_THEME_BLACK,
             self::AUTHENTICATION_PAGE_THEME => self::AUTHENTICATION_PAGE_THEME_CHERRY,
             self::PRODUCT_FORM_MODAL_COMPLETION_ACTION => self::PRODUCT_FORM_MODAL_COMPLETION_REDIRECT,
@@ -508,6 +524,29 @@ class Option extends Model
     public static function resetIndexPerPageToDefault(): void
     {
         self::forget(self::INDEX_PER_PAGE);
+    }
+
+    public static function dlsiteImageDownloadConcurrency(): int
+    {
+        $value = filter_var(
+            self::valueFor(self::DLSITE_IMAGE_DOWNLOAD_CONCURRENCY),
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]],
+        );
+
+        return $value !== false
+            ? $value
+            : self::defaultFor(self::DLSITE_IMAGE_DOWNLOAD_CONCURRENCY);
+    }
+
+    public static function setDlsiteImageDownloadConcurrency(int $value): void
+    {
+        self::setValue(self::DLSITE_IMAGE_DOWNLOAD_CONCURRENCY, (string) $value);
+    }
+
+    public static function resetDlsiteImageDownloadConcurrencyToDefault(): void
+    {
+        self::forget(self::DLSITE_IMAGE_DOWNLOAD_CONCURRENCY);
     }
 
     public static function ratingScale(): RatingScale

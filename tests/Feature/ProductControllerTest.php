@@ -24,6 +24,7 @@ use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
@@ -2187,7 +2188,7 @@ class ProductControllerTest extends TestCase
     {
         Storage::fake('local');
         Storage::fake('public');
-        Process::fake(['*' => Process::result(output: '{"failed_images":[]}')])->preventStrayProcesses();
+        Process::fake(['*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}')])->preventStrayProcesses();
 
         foreach (['BJ123456' => 'books', 'VJ234567' => 'pro'] as $productCode => $siteId) {
             Storage::disk('local')->put("Works/{$productCode}.json", json_encode([
@@ -2235,9 +2236,14 @@ class ProductControllerTest extends TestCase
     public function test_store_uses_fake_dlsite_process_and_scraped_json_to_create_product(): void
     {
         Storage::fake('local');
+        Storage::fake('public');
         Process::fake([
-            '*' => Process::result(output: '{"failed_images":[]}'),
+            '*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}'),
         ])->preventStrayProcesses();
+        $png = $this->validPngBytes();
+        Http::fake([
+            'https://img.dlsite.jp/*' => fn() => Http::response($png, 200),
+        ])->preventStrayRequests();
 
         $workId = Product::factory()->make()->id;
 
@@ -2296,8 +2302,6 @@ class ProductControllerTest extends TestCase
                         'en' => 'en_US',
                     ],
                 ], JSON_THROW_ON_ERROR),
-                '--image-output',
-                Storage::disk('public')->path("Works/{$workId}"),
             ] && $process->timeout === null;
         });
 
@@ -2358,18 +2362,20 @@ class ProductControllerTest extends TestCase
         $workId = Product::factory()->make()->id;
         Storage::disk('local')->put("Works/{$workId}.json", json_encode(
             $this->scrapedWorkPayload($workId, [
-                'work_image' => 'cover-url',
-                'sample_images' => ['sample-url'],
+                'work_image' => 'https://img.dlsite.jp/cover.jpg',
+                'sample_images' => ['https://img.dlsite.jp/sample-1.jpg'],
             ]),
             JSON_THROW_ON_ERROR,
         ));
         Process::fake([
             '*' => Process::result(output: json_encode([
                 'product_id' => $workId,
-                'downloaded_images' => [],
-                'failed_images' => ['cover.jpg', 'sample_1.jpg'],
+                'json_path' => "Works/{$workId}.json",
             ], JSON_THROW_ON_ERROR)),
         ])->preventStrayProcesses();
+        Http::fake([
+            'https://img.dlsite.jp/*' => Http::response('', 500),
+        ])->preventStrayRequests();
 
         $this->post('/store', ['metadata_language' => DlsiteLanguage::English->value, 'id' => $workId])
             ->assertSessionHasNoErrors()
@@ -2382,13 +2388,23 @@ class ProductControllerTest extends TestCase
         $product = Product::findOrFail($workId);
         $this->assertNull($product->work_image);
         $this->assertSame([], $product->sample_images);
-        Process::assertRanTimes(fn(): bool => true, 5);
+        Process::assertRanTimes(fn(): bool => true, 1);
+        Http::assertSentCount(10);
+    }
+
+    private function validPngBytes(): string
+    {
+        $image = imagecreatetruecolor(8, 8);
+        ob_start();
+        imagepng($image);
+
+        return (string) ob_get_clean();
     }
 
     public function test_quick_add_uses_scraped_product_format_when_the_field_is_hidden(): void
     {
         Storage::fake('local');
-        Process::fake(['*' => Process::result(output: '{"failed_images":[]}')])
+        Process::fake(['*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}')])
             ->preventStrayProcesses();
 
         $workId = 'RJ000009901';
@@ -2409,7 +2425,7 @@ class ProductControllerTest extends TestCase
     public function test_quick_add_stores_fetched_announcement_date_and_site_id(): void
     {
         Storage::fake('local');
-        Process::fake(['*' => Process::result(output: '{"failed_images":[]}')])->preventStrayProcesses();
+        Process::fake(['*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}')])->preventStrayProcesses();
 
         $workId = 'RJ000009911';
         Storage::disk('local')->put(
@@ -2429,7 +2445,7 @@ class ProductControllerTest extends TestCase
     public function test_quick_add_uses_scraped_product_format_when_visible_field_is_blank(): void
     {
         Storage::fake('local');
-        Process::fake(['*' => Process::result(output: '{"failed_images":[]}')])
+        Process::fake(['*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}')])
             ->preventStrayProcesses();
 
         Option::setQuickAddFieldLayout([
@@ -2454,7 +2470,7 @@ class ProductControllerTest extends TestCase
     public function test_quick_add_can_override_scraped_product_format_when_the_field_is_visible(): void
     {
         Storage::fake('local');
-        Process::fake(['*' => Process::result(output: '{"failed_images":[]}')])
+        Process::fake(['*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}')])
             ->preventStrayProcesses();
 
         Option::setQuickAddFieldLayout([
@@ -2486,7 +2502,7 @@ class ProductControllerTest extends TestCase
     public function test_quick_add_discards_fetched_duplicate_text_and_keeps_explicit_overrides(): void
     {
         Storage::fake('local');
-        Process::fake(['*' => Process::result(output: '{"failed_images":[]}')])->preventStrayProcesses();
+        Process::fake(['*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}')])->preventStrayProcesses();
         Option::setQuickAddFieldLayout([
             ['field' => ProductField::Title->value, 'visible' => true],
             ['field' => ProductField::DescriptionLocalized->value, 'visible' => true],
@@ -2515,7 +2531,7 @@ class ProductControllerTest extends TestCase
     public function test_store_uses_visible_quick_add_metadata_overrides_and_preserves_hidden_scraped_metadata(): void
     {
         Storage::fake('local');
-        Process::fake(['*' => Process::result(output: '{"failed_images":[]}')])
+        Process::fake(['*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}')])
             ->preventStrayProcesses();
 
         Option::setQuickAddFieldLayout([
@@ -2575,7 +2591,7 @@ class ProductControllerTest extends TestCase
     public function test_store_preserves_hidden_scraped_description_language_and_accepts_visible_override(): void
     {
         Storage::fake('local');
-        Process::fake(['*' => Process::result(output: '{"failed_images":[]}')])
+        Process::fake(['*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}')])
             ->preventStrayProcesses();
 
         Option::setQuickAddFieldLayout([
@@ -2602,7 +2618,7 @@ class ProductControllerTest extends TestCase
     public function test_store_keeps_manual_series_when_title_name_is_fetched(): void
     {
         Storage::fake('local');
-        Process::fake(['*' => Process::result(output: '{"failed_images":[]}')])
+        Process::fake(['*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}')])
             ->preventStrayProcesses();
 
         $workId = Product::factory()->make()->id;
@@ -2623,7 +2639,7 @@ class ProductControllerTest extends TestCase
     {
         Option::setAutoSeriesFromTitleName(false);
         Storage::fake('local');
-        Process::fake(['*' => Process::result(output: '{"failed_images":[]}')])
+        Process::fake(['*' => Process::result(output: '{"product_id":"RJ000000000","json_path":"work.json"}')])
             ->preventStrayProcesses();
 
         $workId = Product::factory()->make()->id;

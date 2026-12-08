@@ -3,9 +3,13 @@
 namespace Tests\Unit\Support\DLSite;
 
 use App\Enums\DlsiteLanguage;
+use App\Support\DLSite\DLSiteImageFetcher;
 use App\Support\DLSite\DLSiteWorkFetcher;
 use App\Support\DLSite\DLSiteWorkUnavailableException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Process\FakeProcessResult;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
@@ -15,33 +19,48 @@ use Tests\TestCase;
 
 class DLSiteWorkFetcherTest extends TestCase
 {
-    public function test_it_retries_failed_images_five_times_and_returns_the_latest_partial_result(): void
+    use RefreshDatabase;
+
+    public function test_it_retries_only_failed_images_in_php_without_re_running_python(): void
     {
         Storage::fake('local');
+        Storage::fake('public');
         $jsonPath = Storage::disk('local')->path('Refetch/1/Works/RJ123456.json');
         Storage::disk('local')->put('Refetch/1/Works/RJ123456.json', json_encode([
             'japanese' => [
                 'product_id' => 'RJ123456',
                 'work_name' => 'Fetched Title',
+                'work_image' => 'https://img.dlsite.jp/cover.jpg',
+                'sample_images' => ['https://img.dlsite.jp/sample_1.jpg'],
             ],
             'english' => [],
         ], JSON_THROW_ON_ERROR));
 
+        $png = $this->validPngBytes();
+        $counts = [];
+        Http::fake(function (Request $request) use (&$counts, $png) {
+            $url = $request->url();
+            $counts[$url] = ($counts[$url] ?? 0) + 1;
+
+            if ($url === 'https://img.dlsite.jp/cover.jpg' && $counts[$url] >= 2) {
+                return Http::response($png, 200);
+            }
+
+            return Http::response('', 503);
+        })->preventStrayRequests();
+
         Process::fake([
-            '*' => Process::sequence([
-                $this->manifest(['cover.jpg']),
-                $this->manifest(['sample_1.jpg']),
-                $this->manifest(['sample_1.jpg']),
-                $this->manifest(['sample_1.jpg']),
-                $this->manifest(['sample_1.jpg']),
-            ]),
+            '*' => $this->manifest('RJ123456', $jsonPath),
         ])->preventStrayProcesses();
 
-        $result = app(DLSiteWorkFetcher::class)->fetch('RJ123456', $jsonPath, 'unused-images');
+        $imageDirectory = Storage::disk('public')->path('Refetch/1/Works/RJ123456');
+        $result = app(DLSiteWorkFetcher::class)->fetch('RJ123456', $jsonPath, $imageDirectory);
 
         $this->assertSame('Fetched Title', $result->workData->workName);
         $this->assertSame(['sample_1.jpg'], $result->failedImages);
-        Process::assertRanTimes(fn(): bool => true, DLSiteWorkFetcher::MAX_ATTEMPTS);
+        $this->assertSame(2, $counts['https://img.dlsite.jp/cover.jpg']);
+        $this->assertSame(DLSiteImageFetcher::MAX_ATTEMPTS, $counts['https://img.dlsite.jp/sample_1.jpg']);
+        Process::assertRanTimes(fn(): bool => true, 1);
     }
 
     #[DataProvider('requestedLanguageLists')]
@@ -55,7 +74,7 @@ class DLSiteWorkFetcherTest extends TestCase
         ], JSON_THROW_ON_ERROR));
 
         Process::fake([
-            '*' => $this->manifest([]),
+            '*' => $this->manifest(),
         ])->preventStrayProcesses();
 
         app(DLSiteWorkFetcher::class)->fetch('RJ123456', $jsonPath, languages: $languages);
@@ -88,28 +107,33 @@ class DLSiteWorkFetcherTest extends TestCase
         app(DLSiteWorkFetcher::class)->fetch('RJ123456', 'unused.json', languages: ['invalid']);
     }
 
-    public function test_it_trusts_the_manifest_without_reconciling_image_files(): void
+    public function test_it_downloads_images_when_an_image_directory_is_provided(): void
     {
         Storage::fake('local');
+        Storage::fake('public');
         $jsonPath = Storage::disk('local')->path('Works/RJ123456.json');
         Storage::disk('local')->put('Works/RJ123456.json', json_encode([
             'japanese' => [
                 'product_id' => 'RJ123456',
-                'work_image' => 'cover-url',
+                'work_image' => 'https://img.dlsite.jp/cover.jpg',
             ],
             'english' => [],
         ], JSON_THROW_ON_ERROR));
         Process::fake([
-            '*' => $this->manifest([]),
+            '*' => $this->manifest('RJ123456', $jsonPath),
         ])->preventStrayProcesses();
+        Http::fake([
+            'https://img.dlsite.jp/cover.jpg' => Http::response($this->validPngBytes(), 200),
+        ])->preventStrayRequests();
 
         $result = app(DLSiteWorkFetcher::class)->fetch(
             'RJ123456',
             $jsonPath,
-            Storage::disk('local')->path('Works/RJ123456'),
+            Storage::disk('public')->path('Works/RJ123456'),
         );
 
         $this->assertSame([], $result->failedImages);
+        Storage::disk('public')->assertExists('Works/RJ123456/cover.jpg');
         Process::assertRanTimes(fn(): bool => true, 1);
     }
 
@@ -180,7 +204,7 @@ class DLSiteWorkFetcherTest extends TestCase
     {
         Storage::fake('local');
         $jsonPath = Storage::disk('local')->path('Works/RJ123456.json');
-        Process::fake(['*' => $this->manifest([])])->preventStrayProcesses();
+        Process::fake(['*' => $this->manifest()])->preventStrayProcesses();
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('dlsite.fetch.json_missing');
@@ -190,16 +214,28 @@ class DLSiteWorkFetcherTest extends TestCase
 
     public function test_original_lookup_follows_image_retries_and_preserves_both_responses(): void
     {
+        Storage::fake('public');
         [$jsonPath, $translated] = $this->translatedWork();
+        $translated['japanese']['work_image'] = 'https://img.dlsite.jp/cover.jpg';
+        file_put_contents($jsonPath, json_encode($translated));
         $original = $this->originalWork();
         $original['japanese']['translation_info'] = ['original_workno' => 'RJ999999'];
         $calls = [];
+        $imageAttempts = 0;
+        Http::fake(function () use (&$imageAttempts) {
+            $imageAttempts++;
+
+            return $imageAttempts < 3
+                ? Http::response('', 503)
+                : Http::response($this->validPngBytes(), 200);
+        })->preventStrayRequests();
         Process::fake(function ($process) use (&$calls, $original) {
             $command = $process->command;
             $id = $command[array_search('--work-id', $command) + 1];
+            $output = $command[array_search('--json-output', $command) + 1];
             $calls[] = $id;
             if ($id === 'RJ01689827') {
-                return $this->manifest(count($calls) < 3 ? ['cover.jpg'] : []);
+                return $this->manifest($id, $output);
             }
             $this->assertNotContains('--image-output', $command);
             $this->assertSame(590, $process->timeout);
@@ -207,13 +243,20 @@ class DLSiteWorkFetcherTest extends TestCase
                 'canonical' => DlsiteLanguage::Japanese->value,
                 'locales' => [DlsiteLanguage::Japanese->value => null],
             ], $this->localeConfigFromCommand($command));
-            file_put_contents($command[array_search('--json-output', $command) + 1], json_encode($original));
+            file_put_contents($output, json_encode($original));
 
-            return $this->manifest([]);
+            return $this->manifest($id, $output);
         })->preventStrayProcesses();
 
-        $result = app(DLSiteWorkFetcher::class)->fetch('RJ01689827', $jsonPath, 'images', 590);
-        $this->assertSame(['RJ01689827', 'RJ01689827', 'RJ01689827', 'RJ01647180'], $calls);
+        $result = app(DLSiteWorkFetcher::class)->fetch(
+            'RJ01689827',
+            $jsonPath,
+            Storage::disk('public')->path('Works/RJ01689827'),
+            590,
+        );
+        $this->assertSame(['RJ01689827', 'RJ01647180'], $calls);
+        $this->assertSame(3, $imageAttempts);
+        $this->assertSame([], $result->failedImages);
         $this->assertSame('RaRo', $result->workData->circle);
         $this->assertSame('RG49556', $result->workData->makerId);
         $this->assertSame($translated, json_decode(file_get_contents($jsonPath), true));
@@ -230,7 +273,7 @@ class DLSiteWorkFetcherTest extends TestCase
         $raw['japanese']['language_editions'][0]['workno'] = 'RJ01689827';
         $raw['japanese']['translation_info'] = ['original_workno' => 'RJ01647180'];
         file_put_contents($jsonPath, json_encode($raw));
-        Process::fake(['*' => $this->manifest([])])->preventStrayProcesses();
+        Process::fake(['*' => $this->manifest()])->preventStrayProcesses();
 
         $result = app(DLSiteWorkFetcher::class)->fetch('RJ01689827', $jsonPath);
 
@@ -250,7 +293,7 @@ class DLSiteWorkFetcherTest extends TestCase
                 file_put_contents($command[array_search('--json-output', $command) + 1], json_encode($this->originalWork()));
             }
 
-            return $this->manifest([]);
+            return $this->manifest();
         })->preventStrayProcesses();
 
         $result = app(DLSiteWorkFetcher::class)->fetch('RJ01689827', $jsonPath);
@@ -279,7 +322,7 @@ class DLSiteWorkFetcherTest extends TestCase
         }
         file_put_contents($jsonPath, json_encode($raw));
         Log::spy();
-        Process::fake(['*' => $this->manifest([])])->preventStrayProcesses();
+        Process::fake(['*' => $this->manifest()])->preventStrayProcesses();
 
         $result = app(DLSiteWorkFetcher::class)->fetch('RJ01689827', $jsonPath);
 
@@ -306,7 +349,7 @@ class DLSiteWorkFetcherTest extends TestCase
                 file_put_contents($command[array_search('--json-output', $command) + 1], json_encode($this->originalWork()));
             }
 
-            return $this->manifest([]);
+            return $this->manifest();
         })->preventStrayProcesses();
 
         $result = app(DLSiteWorkFetcher::class)->fetch('RJ01689827', $jsonPath);
@@ -322,7 +365,7 @@ class DLSiteWorkFetcherTest extends TestCase
         Storage::disk('local')->put('Works/RJ01689827 - RJ01647180.json', json_encode($this->originalWork()));
         Log::spy();
         Process::fake(['*' => Process::sequence([
-            $this->manifest([]),
+            $this->manifest(),
             Process::result(errorOutput: 'Unavailable original', exitCode: 2),
         ])])->preventStrayProcesses();
 
@@ -358,7 +401,7 @@ class DLSiteWorkFetcherTest extends TestCase
                 file_put_contents($command[array_search('--json-output', $command) + 1], $output);
             }
 
-            return $this->manifest([]);
+            return $this->manifest();
         })->preventStrayProcesses();
 
         $this->assertSame('Provider', app(DLSiteWorkFetcher::class)->fetch('RJ01689827', $jsonPath)->workData->circle);
@@ -378,7 +421,7 @@ class DLSiteWorkFetcherTest extends TestCase
                 throw new \TypeError('Programming bug.');
             }
 
-            return $this->manifest([]);
+            return $this->manifest();
         })->preventStrayProcesses();
 
         $this->expectException(\TypeError::class);
@@ -396,7 +439,7 @@ class DLSiteWorkFetcherTest extends TestCase
                 throw new RuntimeException('Process timed out.');
             }
 
-            return $this->manifest([]);
+            return $this->manifest();
         })->preventStrayProcesses();
         $this->assertSame('Provider', app(DLSiteWorkFetcher::class)->fetch('RJ01689827', $jsonPath)->workData->circle);
         Log::shouldHaveReceived('warning')->once();
@@ -439,15 +482,20 @@ class DLSiteWorkFetcherTest extends TestCase
         return json_decode($command[$index + 1], true, 512, JSON_THROW_ON_ERROR);
     }
 
-    /**
-     * @param  list<string>  $failedImages
-     */
-    private function manifest(array $failedImages): FakeProcessResult
+    private function manifest(string $productId = 'RJ123456', string $jsonPath = 'work.json'): FakeProcessResult
     {
         return Process::result(output: json_encode([
-            'product_id' => 'RJ123456',
-            'downloaded_images' => [],
-            'failed_images' => $failedImages,
+            'product_id' => $productId,
+            'json_path' => $jsonPath,
         ], JSON_THROW_ON_ERROR));
+    }
+
+    private function validPngBytes(): string
+    {
+        $image = imagecreatetruecolor(8, 8);
+        ob_start();
+        imagepng($image);
+
+        return (string) ob_get_clean();
     }
 }
