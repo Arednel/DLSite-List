@@ -27,6 +27,7 @@ For existing manual installations:
 * Improved tag and series autocomplete performance by skipping Eloquent model hydration when loading matching suggestions.
 * Improved Library Export progress polling performance by excluding incomplete works in a SQL subquery instead of loading and re-binding all incomplete keys in PHP.
 * Improved Library Transfer run page performance by loading archive parts in a single base query instead of running multiple separate part queries per render.
+* Improved Library Transfer review and error loading performance by skipping Eloquent model hydration on aggregate and read-only item queries.
 
 ### Fixed
 

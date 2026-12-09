@@ -70,7 +70,7 @@ class OptionsTransferRun extends Component
         $this->runId = $run->id;
         $this->displayedStatus = $run->status->value;
         $this->initialLocale = Option::uiLanguage()->value;
-        $first = $run->items()->orderBy('id')->first(['section', 'category']);
+        $first = $run->items()->orderBy('id')->toBase()->first(['section', 'category']);
         if ($first) {
             $this->section = $first->section;
             $this->category = $first->category;
@@ -143,10 +143,13 @@ class OptionsTransferRun extends Component
         $tab = $this->mainTabs()[$mainTab] ?? null;
         abort_unless($tab !== null, 422);
 
-        $available = LibraryImportItem::query()->where('library_transfer_run_id', $this->runId)
+        $available = $this->run->items()
             ->where('section', $tab['section'])
             ->whereIn('category', $tab['categories'])
-            ->distinct()->pluck('category')->flip();
+            ->toBase()
+            ->distinct()
+            ->pluck('category')
+            ->flip();
         foreach ($tab['categories'] as $category) {
             if ($available->has($category)) {
                 $this->tab($tab['section'], $category);
@@ -217,7 +220,7 @@ class OptionsTransferRun extends Component
 
         $description = $run->stage ?? 'Waiting for queue worker';
         if ($run->direction === LibraryTransferDirection::Import && $run->acceptsNewParts()) {
-            $pendingPart = $run->parts()->awaitingInspection()->orderBy('id')->first(['kind', 'number']);
+            $pendingPart = $run->parts()->awaitingInspection()->orderBy('id')->toBase()->first(['kind', 'number']);
             $description = $pendingPart
                 ? "Validating {$pendingPart->kind} part {$pendingPart->number}"
                 : 'Waiting for ZIP files';
@@ -364,7 +367,12 @@ class OptionsTransferRun extends Component
         }
 
         $categories = ImportReview::CATEGORIES;
-        $counts = $run->items()->selectRaw('section, category, count(*) as total')->groupBy('section', 'category')->get()->keyBy(fn($row) => $row->section . '.' . $row->category);
+        $counts = $run->items()
+            ->selectRaw('section, category, count(*) as total')
+            ->groupBy('section', 'category')
+            ->toBase()
+            ->get()
+            ->keyBy(fn(object $row): string => $row->section . '.' . $row->category);
         if ($counts->isNotEmpty() && ! isset($counts[$this->section . '.' . $this->category])) {
             $mainTabs = $this->mainTabs();
             $mainTabOrder = array_values(array_unique([$this->activeMainTabKey(), ...array_keys($mainTabs)]));
@@ -657,8 +665,9 @@ class OptionsTransferRun extends Component
             ])
             ->select(['section', 'category'])
             ->distinct()
+            ->toBase()
             ->get()
-            ->mapWithKeys(fn(LibraryImportItem $item): array => [$item->section . '.' . $item->category => true]);
+            ->mapWithKeys(fn(object $item): array => [$item->section . '.' . $item->category => true]);
         $nextTabs = [...array_slice($tabs, $current + 1), ...array_slice($tabs, 0, $current)];
         foreach ($nextTabs as $tab) {
             if ($unresolved->has($tab['section'] . '.' . $tab['category'])) {
@@ -868,8 +877,9 @@ class OptionsTransferRun extends Component
             ->whereNotNull('error')
             ->where('error', '<>', '')
             ->orderBy('id')
+            ->toBase()
             ->get(['entity_key', 'error'])
-            ->each(function (LibraryImportItem $item) use (&$errors): void {
+            ->each(function (object $item) use (&$errors): void {
                 $errors['review'][] = "{$item->entity_key}: " . TransferMessage::diagnostic($item->error);
             });
 
