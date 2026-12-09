@@ -599,7 +599,7 @@ class LibraryTransferLifecycleTest extends TestCase
         $this->assertSame(1, $component->progressData['processed']);
 
         $component->ask('cancel');
-        $component->confirm($this->service());
+        $component->confirm();
 
         $this->assertSame(LibraryTransferRunStatus::Cancelled, $component->run->status);
         $this->assertSame('Preparing transfer', $component->progressData['description']);

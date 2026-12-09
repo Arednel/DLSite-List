@@ -325,7 +325,7 @@ class OptionsTransferRun extends Component
         $this->confirmationCategory = null;
     }
 
-    public function confirm(LibraryTransferService $service): void
+    public function confirm(): void
     {
         if ($this->confirmation === null) {
             return;
@@ -335,7 +335,7 @@ class OptionsTransferRun extends Component
         $category = $this->confirmationCategory;
         $this->confirmation = null;
         try {
-            $service->action($this->run, $action, $section, $category);
+            $this->transferService->action($this->run, $action, $section, $category);
             $this->pendingTabAdvance = $action === LibraryTransferAction::Apply && $section !== null && $category !== null
                 ? compact('section', 'category')
                 : null;
