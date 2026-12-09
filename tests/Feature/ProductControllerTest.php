@@ -2901,108 +2901,136 @@ class ProductControllerTest extends TestCase
         $this->assertSame(321, $product->dlsite_rating_count);
     }
 
-    public function test_create_forms_only_read_rating_scale_when_dlsite_rating_is_visible(): void
+    public function test_create_forms_preload_options_without_extra_rating_scale_queries(): void
     {
         Option::setRatingScale(RatingScale::Five);
-        Option::setQuickAddFieldLayout([
-            ['field' => ProductField::DLSiteRating->value, 'visible' => false],
-        ]);
-        Option::setCustomQuickAddFieldLayout([
-            ['field' => ProductField::DLSiteRating->value, 'visible' => false],
-        ]);
 
-        $ratingScaleQueries = 0;
-        DB::listen(function ($query) use (&$ratingScaleQueries): void {
-            if (in_array(Option::RATING_SCALE, $query->bindings, true)) {
-                $ratingScaleQueries++;
+        foreach ([false, true] as $visible) {
+            Option::setQuickAddFieldLayout([
+                ['field' => ProductField::DLSiteRating->value, 'visible' => $visible],
+            ]);
+            Option::setCustomQuickAddFieldLayout([
+                ['field' => ProductField::DLSiteRating->value, 'visible' => $visible],
+            ]);
+
+            foreach (['/create', '/create/custom'] as $uri) {
+                DB::flushQueryLog();
+                DB::enableQueryLog();
+                $response = $this->get($uri)->assertOk();
+                $queries = collect(DB::getQueryLog());
+                DB::disableQueryLog();
+
+                $optionQueries = $queries->filter(
+                    static fn(array $entry): bool => str_contains(strtolower($entry['query']), 'options')
+                );
+                $ratingScaleQueries = $queries->filter(
+                    static fn(array $entry): bool => in_array(Option::RATING_SCALE, $entry['bindings'], true)
+                );
+
+                $this->assertCount(1, $optionQueries);
+                $this->assertCount(0, $ratingScaleQueries);
+
+                if ($visible) {
+                    $response->assertSee('name="dlsite_rating"', false)->assertSee('max="5"', false);
+                } else {
+                    $response->assertDontSee('name="dlsite_rating"', false);
+                }
             }
-        });
-
-        $this->get('/create')->assertOk();
-        $this->get('/create/custom')->assertOk();
-        $this->assertSame(0, $ratingScaleQueries);
-
-        Option::setQuickAddFieldLayout([
-            ['field' => ProductField::DLSiteRating->value, 'visible' => true],
-        ]);
-        $this->get('/create')->assertOk();
-        $this->assertSame(1, $ratingScaleQueries);
-
-        Option::setCustomQuickAddFieldLayout([
-            ['field' => ProductField::DLSiteRating->value, 'visible' => true],
-        ]);
-        $this->get('/create/custom')->assertOk();
-        $this->assertSame(2, $ratingScaleQueries);
+        }
     }
 
-    public function test_edit_only_reads_rating_scale_when_visible_fields_need_it(): void
+    public function test_edit_preloads_options_without_extra_rating_scale_queries(): void
     {
         Option::setRatingScale(RatingScale::Five);
-        Option::setEditFieldLayout([
-            ['field' => ProductField::Score->value, 'visible' => true, 'editable' => true],
-            ['field' => ProductField::DLSiteRating->value, 'visible' => false, 'editable' => false],
-        ]);
         $product = Product::factory()->create(['score' => 9]);
 
-        $ratingScaleQueries = 0;
-        DB::listen(function ($query) use (&$ratingScaleQueries): void {
-            if (in_array(Option::RATING_SCALE, $query->bindings, true)) {
-                $ratingScaleQueries++;
+        $layouts = [
+            [
+                ['field' => ProductField::Score->value, 'visible' => true, 'editable' => true],
+                ['field' => ProductField::DLSiteRating->value, 'visible' => false, 'editable' => false],
+            ],
+            [
+                ['field' => ProductField::Score->value, 'visible' => true, 'editable' => false],
+                ['field' => ProductField::DLSiteRating->value, 'visible' => false, 'editable' => false],
+            ],
+            [
+                ['field' => ProductField::Score->value, 'visible' => true, 'editable' => true],
+                ['field' => ProductField::DLSiteRating->value, 'visible' => true, 'editable' => true],
+            ],
+        ];
+
+        foreach ($layouts as $layout) {
+            Option::setEditFieldLayout($layout);
+
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $response = $this->get("/edit/{$product->id}")->assertOk();
+            $queries = collect(DB::getQueryLog());
+            DB::disableQueryLog();
+
+            $optionQueries = $queries->filter(
+                static fn(array $entry): bool => str_contains(strtolower($entry['query']), 'options')
+            );
+            $ratingScaleQueries = $queries->filter(
+                static fn(array $entry): bool => in_array(Option::RATING_SCALE, $entry['bindings'], true)
+            );
+
+            $this->assertCount(1, $optionQueries);
+            $this->assertCount(0, $ratingScaleQueries);
+
+            if ($layout[1]['visible']) {
+                $response->assertSee('name="dlsite_rating"', false)->assertSee('max="5"', false);
+            } else {
+                $response->assertDontSee('name="dlsite_rating"', false);
             }
-        });
-
-        $this->get("/edit/{$product->id}")->assertOk();
-        $this->assertSame(0, $ratingScaleQueries);
-
-        Option::setEditFieldLayout([
-            ['field' => ProductField::Score->value, 'visible' => true, 'editable' => false],
-            ['field' => ProductField::DLSiteRating->value, 'visible' => false, 'editable' => false],
-        ]);
-        $this->get("/edit/{$product->id}")->assertOk();
-        $this->assertSame(1, $ratingScaleQueries);
-
-        Option::setEditFieldLayout([
-            ['field' => ProductField::Score->value, 'visible' => true, 'editable' => true],
-            ['field' => ProductField::DLSiteRating->value, 'visible' => true, 'editable' => true],
-        ]);
-        $this->get("/edit/{$product->id}")->assertOk();
-        $this->assertSame(2, $ratingScaleQueries);
+        }
     }
 
     #[DataProvider('manualRatingScaleLookupProvider')]
-    public function test_custom_quick_add_reads_rating_scale_only_for_non_empty_manual_rating(array $ratingInput, int $expectedQueries): void
-    {
+    public function test_custom_quick_add_handles_manual_rating_without_extra_rating_scale_queries(
+        array $ratingInput,
+        ?string $expectedRating5,
+        ?string $expectedRating10,
+    ): void {
         Storage::fake('public');
         Option::setRatingScale(RatingScale::Five);
         Option::setCustomQuickAddFieldLayout([
             ['field' => ProductField::DLSiteRating->value, 'visible' => true],
         ]);
 
-        $ratingScaleQueries = 0;
-        DB::listen(function ($query) use (&$ratingScaleQueries): void {
-            // Exclude the redirect's batched Index settings lookup.
-            if ($query->bindings === [Option::RATING_SCALE]) {
-                $ratingScaleQueries++;
-            }
-        });
-
+        DB::flushQueryLog();
+        DB::enableQueryLog();
         $this->post('/store/custom', $this->customStorePayload('RJ000009905', [
             'work_name' => 'CUSTOM_DLSITE_RATING_QUERY_TOKEN',
             'dlsite_rating_count' => '10',
             ...$ratingInput,
         ]))->assertSessionHasNoErrors()->assertRedirect();
+        $queries = collect(DB::getQueryLog());
+        DB::disableQueryLog();
 
-        $this->assertSame($expectedQueries, $ratingScaleQueries);
+        $optionQueries = $queries->filter(
+            static fn(array $entry): bool => str_contains(strtolower($entry['query']), 'options')
+        );
+        $ratingScaleQueries = $queries->filter(
+            static fn(array $entry): bool => $entry['bindings'] === [Option::RATING_SCALE]
+        );
+
+        $this->assertCount(1, $optionQueries);
+        $this->assertCount(0, $ratingScaleQueries);
+
+        $product = Product::query()->findOrFail('RJ000009905');
+        $this->assertSame($expectedRating5, $product->dlsite_rating_5);
+        $this->assertSame($expectedRating10, $product->dlsite_rating_10);
     }
 
     public static function manualRatingScaleLookupProvider(): array
     {
         return [
-            'omitted rating' => [[], 0],
-            'blank rating' => [['dlsite_rating' => ''], 0],
-            'null rating' => [['dlsite_rating' => null], 0],
-            'zero rating' => [['dlsite_rating' => '0'], 1],
-            'positive rating' => [['dlsite_rating' => '4.75'], 1],
+            'omitted rating' => [[], null, null],
+            'blank rating' => [['dlsite_rating' => ''], null, null],
+            'null rating' => [['dlsite_rating' => null], null, null],
+            'zero rating' => [['dlsite_rating' => '0'], '0.00', '0.00'],
+            'positive rating' => [['dlsite_rating' => '4.75'], '4.75', '9.50'],
         ];
     }
 

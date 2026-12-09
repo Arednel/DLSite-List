@@ -268,28 +268,37 @@ class BulkImportTest extends TestCase
             ->assertSee(route('products.create.custom', [], false), false);
     }
 
-    public function test_bulk_import_page_only_reads_rating_scale_when_dlsite_rating_is_visible(): void
+    public function test_bulk_import_page_preloads_options_without_extra_rating_scale_queries(): void
     {
         Option::setRatingScale(RatingScale::Five);
-        Option::setBulkImportFieldLayout([
-            ['field' => ProductField::DLSiteRating->value, 'visible' => false],
-        ]);
 
-        $ratingScaleQueries = 0;
-        DB::listen(function ($query) use (&$ratingScaleQueries): void {
-            if (in_array(Option::RATING_SCALE, $query->bindings, true)) {
-                $ratingScaleQueries++;
+        foreach ([false, true] as $visible) {
+            Option::setBulkImportFieldLayout([
+                ['field' => ProductField::DLSiteRating->value, 'visible' => $visible],
+            ]);
+
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $response = $this->get(route('products.create.bulk'))->assertOk();
+            $queries = collect(DB::getQueryLog());
+            DB::disableQueryLog();
+
+            $optionQueries = $queries->filter(
+                static fn(array $entry): bool => str_contains(strtolower($entry['query']), 'options')
+            );
+            $ratingScaleQueries = $queries->filter(
+                static fn(array $entry): bool => in_array(Option::RATING_SCALE, $entry['bindings'], true)
+            );
+
+            $this->assertCount(1, $optionQueries);
+            $this->assertCount(0, $ratingScaleQueries);
+
+            if ($visible) {
+                $response->assertSee('name="dlsite_rating"', false)->assertSee('max="5"', false);
+            } else {
+                $response->assertDontSee('name="dlsite_rating"', false);
             }
-        });
-
-        $this->get(route('products.create.bulk'))->assertOk();
-        $this->assertSame(0, $ratingScaleQueries);
-
-        Option::setBulkImportFieldLayout([
-            ['field' => ProductField::DLSiteRating->value, 'visible' => true],
-        ]);
-        $this->get(route('products.create.bulk'))->assertOk();
-        $this->assertSame(1, $ratingScaleQueries);
+        }
     }
 
     public function test_bulk_import_job_uses_snapshotted_rating_scale_after_option_changes(): void
