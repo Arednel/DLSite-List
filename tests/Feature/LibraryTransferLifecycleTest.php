@@ -553,6 +553,25 @@ class LibraryTransferLifecycleTest extends TestCase
         $view->call('$refresh')->assertDontSee('wire:poll', false);
     }
 
+    public function test_progress_poll_dispatches_self_refresh_event_only_when_status_changes(): void
+    {
+        $run = $this->service()->startImport();
+        $view = Livewire::test(OptionsTransferRun::class, ['run' => $run]);
+
+        $view->call('pollProgress')
+            ->assertNotDispatched('transfer-status-changed');
+
+        $this->review()->item($run, 'options', 'options', Option::INDEX_PER_PAGE, 100, 50);
+        $run->update(['status' => 'review']);
+
+        $view->call('pollProgress')
+            ->assertDispatched('transfer-status-changed')
+            ->dispatch('transfer-status-changed')
+            ->assertSet('section', 'options')
+            ->assertSet('category', 'options')
+            ->assertDontSee('data-transfer-upload', false);
+    }
+
     public function test_terminal_runs_and_new_generations_ignore_late_jobs_and_failures(): void
     {
         $run = $this->exported(['options']);

@@ -25,6 +25,7 @@ use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithPagination;
 use RuntimeException;
@@ -168,8 +169,14 @@ class OptionsTransferRun extends Component
         }
         if ($this->displayedStatus !== $run->status->value) {
             $this->displayedStatus = $run->status->value;
-            $this->js('$wire.$refresh()');
+            $this->dispatch('transfer-status-changed')->self();
         }
+    }
+
+    #[On('transfer-status-changed')]
+    public function refreshAfterStatusChange(): void
+    {
+        // Receiving the self-dispatched event rerenders the outer component after island status changes.
     }
 
     #[Computed]
