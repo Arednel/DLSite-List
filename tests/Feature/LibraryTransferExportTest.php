@@ -577,6 +577,82 @@ class LibraryTransferExportTest extends TestCase
             ->assertSee('aria-valuenow="50"', false);
     }
 
+    public function test_work_export_progress_excludes_partially_ready_works_via_sql_subquery(): void
+    {
+        $run = LibraryTransferRun::create([
+            'direction' => 'export',
+            'status' => 'building',
+            'settings' => ['scopes' => ['works', 'images']],
+            'processed' => 0,
+            'total' => 3,
+        ]);
+        $readyData = $run->parts()->create([
+            'kind' => 'data',
+            'number' => 1,
+            'status' => 'ready',
+            'filename' => 'data-1.zip',
+            'bytes' => 1,
+            'manifest' => [],
+        ]);
+        $readyImages = $run->parts()->create([
+            'kind' => 'images',
+            'number' => 1,
+            'status' => 'ready',
+            'filename' => 'images-1.zip',
+            'bytes' => 1,
+            'manifest' => [],
+        ]);
+        $pendingImages = $run->parts()->create([
+            'kind' => 'images',
+            'number' => 2,
+            'status' => 'pending',
+            'filename' => 'images-2.zip',
+            'bytes' => 1,
+            'manifest' => [],
+        ]);
+
+        $entries = [
+            [$readyData->id, 'data', 'works', 'RJ111111', 'works/RJ111111/work.json'],
+            [$readyImages->id, 'images', 'images', 'RJ111111', 'images/RJ111111/cover.jpg'],
+            [$readyData->id, 'data', 'works', 'RJ222222', 'works/RJ222222/work.json'],
+            [$pendingImages->id, 'images', 'images', 'RJ222222', 'images/RJ222222/cover.jpg'],
+            [$readyData->id, 'data', 'works', 'RJ333333', 'works/RJ333333/work.json'],
+            [null, 'images', 'images', 'RJ333333', 'images/RJ333333/cover.jpg'],
+        ];
+
+        foreach ($entries as $position => [$partId, $kind, $section, $code, $path]) {
+            $run->entries()->create([
+                'library_transfer_part_id' => $partId,
+                'generation' => 1,
+                'kind' => $kind,
+                'section' => $section,
+                'logical_key' => $code,
+                'position' => $position,
+                'path' => $path,
+                'source_disk' => 'local',
+                'source_path' => 'Transfers/' . $run->id . '/' . $position,
+                'bytes' => 1,
+                'sha256' => str_repeat('a', 64),
+                'media_type' => $kind === 'data' ? 'application/json' : 'image/jpeg',
+            ]);
+        }
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $component = Livewire::test(OptionsTransferRun::class, ['run' => $run]);
+        $queries = collect(DB::getQueryLog())->pluck('query');
+        DB::disableQueryLog();
+
+        $component
+            ->assertSee('1 of 3 works exported')
+            ->assertSee('aria-valuenow="33"', false);
+
+        $this->assertTrue(
+            $queries->contains(fn(string $query): bool => str_contains($query, 'library_transfer_entries') && str_contains(strtolower($query), 'not in (select')),
+            'Export progress should exclude incomplete works in a SQL subquery instead of binding keys from PHP.',
+        );
+    }
+
     public function test_non_work_export_stage_is_shown_in_the_progress_summary(): void
     {
         $run = LibraryTransferRun::create([

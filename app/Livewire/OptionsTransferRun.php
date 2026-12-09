@@ -190,13 +190,13 @@ class OptionsTransferRun extends Component
 
             if ($run->status === LibraryTransferRunStatus::Ready) {
                 $processed = $planned;
-            } elseif ($run->status !== LibraryTransferRunStatus::Queued && $run->status !== LibraryTransferRunStatus::Planning) {
+            } elseif (! $planning) {
                 $incomplete = $run->entries()
+                    ->select('logical_key')
                     ->whereNotNull('logical_key')
                     ->where(fn($query) => $query->whereNull('library_transfer_part_id')
                         ->orWhereRelation('part', 'status', '<>', LibraryTransferPartStatus::Ready))
-                    ->distinct()
-                    ->pluck('logical_key');
+                    ->toBase();
                 $processed = (clone $workEntries)
                     ->whereRelation('part', 'status', LibraryTransferPartStatus::Ready)
                     ->whereNotIn('logical_key', $incomplete)

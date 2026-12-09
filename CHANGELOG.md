@@ -25,6 +25,7 @@ For existing manual installations:
 * Improved DLsite cover and sample image download speed by moving image downloads from the sequential Python scraper into Laravel with concurrent downloads and connection reuse.
 * Improved DLsite image retry behavior so a single failed image no longer re-fetches metadata or re-downloads already saved images.
 * Improved tag and series autocomplete performance by skipping Eloquent model hydration when loading matching suggestions.
+* Improved Library Export progress polling performance by excluding incomplete works in a SQL subquery instead of loading and re-binding all incomplete keys in PHP.
 
 ### Fixed
 
