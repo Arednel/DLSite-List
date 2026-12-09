@@ -190,6 +190,7 @@ class OptionsTransfers extends Component
                     )
                 )
                 ->orderByNumericCode()
+                ->toBase()
                 ->get();
 
             $hasAnyProducts = $products->isNotEmpty()
