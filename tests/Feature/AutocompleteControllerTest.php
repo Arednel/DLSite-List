@@ -192,6 +192,17 @@ class AutocompleteControllerTest extends TestCase
             ->assertJsonPath('1.count', 3);
     }
 
+    public function test_autocomplete_endpoints_reject_non_string_query_input_with_validation_error(): void
+    {
+        $this->getJson('/autocomplete/tags?q[]=office')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['q']);
+
+        $this->getJson('/autocomplete/series?q[]=series')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['q']);
+    }
+
     public function test_autocomplete_fields_expose_the_expected_frontend_contract_on_index_and_create(): void
     {
         $index = $this->get('/')->assertOk();

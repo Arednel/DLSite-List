@@ -47,6 +47,10 @@ class AutocompleteController extends Controller
 
     private function normalizedQuery(Request $request): string
     {
-        return trim((string) $request->query('q', ''));
+        $validated = $request->validate([
+            'q' => ['nullable', 'string'],
+        ]);
+
+        return trim((string) ($validated['q'] ?? ''));
     }
 }

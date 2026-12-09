@@ -25,6 +25,10 @@ For existing manual installations:
 * Improved DLsite cover and sample image download speed by moving image downloads from the sequential Python scraper into Laravel with concurrent downloads and connection reuse.
 * Improved DLsite image retry behavior so a single failed image no longer re-fetches metadata or re-downloads already saved images.
 
+### Fixed
+
+* Fixed malformed non-string autocomplete query parameters (such as `?q[]=`) causing a 500 error; they now return a 422 validation error.
+
 ## 2.4.0 - 2026-11-21
 
 *Localization & Interface Improvements*

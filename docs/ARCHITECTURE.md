@@ -726,6 +726,8 @@ Autocomplete is provided by:
 - `/autocomplete/tags`
 - `/autocomplete/series`
 
+Both autocomplete endpoints validate `q` as a nullable string; malformed non-string parameters (such as `?q[]=`) are rejected with a validation error (422).
+
 DLSite Quick Add has a browser-side fetching status. Custom Quick Add and Bulk Import do not use it; Bulk Import reports queue progress from Options instead.
 
 ## Logging
