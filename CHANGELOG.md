@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+## 2.5.0 - 2026-12-09
+
+*Performance Improvements & Random Order Sort Option*
+
 ### Upgrade notes
 
 For existing manual installations:
