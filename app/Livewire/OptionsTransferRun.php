@@ -719,9 +719,28 @@ class OptionsTransferRun extends Component
         $polling = $this->progressPolling;
         $showParts = $run->acceptsNewParts()
             || (! $polling && in_array($run->status, [LibraryTransferRunStatus::AwaitingConfirmation, LibraryTransferRunStatus::Ready, LibraryTransferRunStatus::Failed], true));
-        $partCounts = ($showParts || $run->status === LibraryTransferRunStatus::AwaitingConfirmation)
-            ? $run->parts()->selectRaw('kind, count(*) as total, sum(bytes) as bytes')->groupBy('kind')->get()->keyBy('kind')
+        $allParts = ($showParts || $run->status === LibraryTransferRunStatus::AwaitingConfirmation)
+            ? $run->parts()
+            ->orderBy('kind')
+            ->orderBy('number')
+            ->toBase()
+            ->get(['id', 'kind', 'number', 'filename', 'status', 'bytes', 'error', 'candidate'])
+            ->map(static function (object $part): object {
+                $part->id = (int) $part->id;
+                $part->number = (int) $part->number;
+                $part->bytes = (int) $part->bytes;
+                $part->status = LibraryTransferPartStatus::from((string) $part->status);
+                $part->candidate = is_string($part->candidate) ? json_decode($part->candidate, true) : $part->candidate;
+
+                return $part;
+            })
             : collect();
+        $partCounts = $allParts
+            ->groupBy('kind')
+            ->map(fn(Collection $group): object => (object) [
+                'total' => $group->count(),
+                'bytes' => (int) $group->sum('bytes'),
+            ]);
         $expected = [];
         foreach (['data', 'images'] as $kind) {
             $expected[$kind] = $run->settings['parts'][$kind] ?? (int) ($partCounts[$kind]->total ?? 0);
@@ -740,9 +759,9 @@ class OptionsTransferRun extends Component
                     : null,
             ];
         });
-        $parts = $slots->isEmpty() ? collect() : $run->parts()
-            ->get(['id', 'kind', 'number', 'filename', 'status', 'bytes', 'error', 'candidate'])
-            ->keyBy(fn($part) => $part->kind . '.' . $part->number);
+        $parts = $slots->isEmpty()
+            ? collect()
+            : $allParts->keyBy(fn($part): string => $part->kind . '.' . $part->number);
         $partSlots = $slots->map(function (array $slot) use ($parts): array {
             $part = $parts->get($slot['kind'] . '.' . $slot['number']);
 
@@ -753,11 +772,12 @@ class OptionsTransferRun extends Component
             ];
         });
         $downloadParts = $run->direction === LibraryTransferDirection::Export && $run->status === LibraryTransferRunStatus::Ready
-            ? $run->parts()->where('status', LibraryTransferPartStatus::Ready)->orderBy('kind')->orderBy('number')->get(['id', 'library_transfer_run_id', 'filename'])
+            ? $allParts->filter(fn($part): bool => $part->status === LibraryTransferPartStatus::Ready)->values()
             : collect();
         $needsParts = $run->acceptsNewParts()
-            && (! isset($run->settings['manifest']) || $run->parts()->where('status', LibraryTransferPartStatus::Invalid)->whereNull('candidate')->exists()
-                || $run->parts()->count() < array_sum($expected));
+            && (! isset($run->settings['manifest'])
+                || $allParts->contains(fn($part): bool => $part->status === LibraryTransferPartStatus::Invalid && $part->candidate === null)
+                || $allParts->count() < array_sum($expected));
 
         $service = app(LibraryTransferService::class);
 

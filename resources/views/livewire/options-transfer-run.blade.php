@@ -84,7 +84,7 @@
                             @if ($slot['part'])
                                 @if ($run->direction->isExport() && $run->status->isReady())
                                     <a
-                                        href="{{ route('options.transfers.download', [$run, $slot['part']]) }}">{{ $slot['part']->filename }}</a>
+                                        href="{{ route('options.transfers.download', [$run, $slot['part']->id]) }}">{{ $slot['part']->filename }}</a>
                                 @elseif ($run->direction->isImport())
                                     {{ $slot['part']->kind === 'data'
                                         ? __('Attached data ZIP file: :file', ['file' => $slot['part']->filename])
@@ -125,7 +125,7 @@
                     {{ __('Download all') }}
                 </button>
                 @foreach ($downloadParts as $downloadPart)
-                    <a hidden href="{{ route('options.transfers.download', [$run, $downloadPart]) }}"
+                    <a hidden href="{{ route('options.transfers.download', [$run, $downloadPart->id]) }}"
                         data-download-part>{{ $downloadPart->filename }}</a>
                 @endforeach
                 <span class="option-description" role="status" aria-live="polite" data-download-status></span>

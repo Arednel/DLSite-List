@@ -653,6 +653,54 @@ class LibraryTransferExportTest extends TestCase
         );
     }
 
+    public function test_ready_export_loads_archive_parts_in_a_single_query(): void
+    {
+        $run = LibraryTransferRun::create([
+            'direction' => 'export',
+            'status' => 'ready',
+            'settings' => [
+                'scopes' => ['works', 'images'],
+                'parts' => ['data' => 1, 'images' => 2],
+            ],
+            'processed' => 3,
+            'total' => 3,
+        ]);
+
+        foreach (
+            [
+                ['data', 1, 'dlsite-data-1.zip', 1024],
+                ['images', 1, 'dlsite-images-1.zip', 2048],
+                ['images', 2, 'dlsite-images-2.zip', 4096],
+            ] as [$kind, $number, $filename, $bytes]
+        ) {
+            $run->parts()->create([
+                'kind' => $kind,
+                'number' => $number,
+                'status' => 'ready',
+                'filename' => $filename,
+                'bytes' => $bytes,
+                'manifest' => [],
+            ]);
+        }
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $component = Livewire::test(OptionsTransferRun::class, ['run' => $run]);
+        $partQueries = collect(DB::getQueryLog())
+            ->pluck('query')
+            ->filter(fn(string $query): bool => str_contains($query, 'library_transfer_parts'))
+            ->values();
+        DB::disableQueryLog();
+
+        $component
+            ->assertSee('dlsite-data-1.zip')
+            ->assertSee('dlsite-images-1.zip')
+            ->assertSee('dlsite-images-2.zip')
+            ->assertSee('Download all');
+
+        $this->assertCount(1, $partQueries);
+    }
+
     public function test_non_work_export_stage_is_shown_in_the_progress_summary(): void
     {
         $run = LibraryTransferRun::create([
