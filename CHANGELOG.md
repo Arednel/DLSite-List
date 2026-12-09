@@ -29,6 +29,7 @@ For existing manual installations:
 * Improved Library Transfer run page performance by loading archive parts in a single base query instead of running multiple separate part queries per render.
 * Improved Library Transfer review and error loading performance by skipping Eloquent model hydration on aggregate and read-only item queries.
 * Improved Library Import Review page rendering by skipping unused preview, label, and new-work change calculations for inactive tab modes.
+* Improved `Options -> Display` rendering performance by inlining switch markup in Field Layouts, preparing layout rows in `render()`, and removing redundant field keys from Livewire state.
 
 ### Fixed
 

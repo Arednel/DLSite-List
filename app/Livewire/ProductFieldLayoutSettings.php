@@ -82,8 +82,35 @@ class ProductFieldLayoutSettings extends Component
 
     public function render(): View
     {
+        $translatedWidthOptions = array_map(
+            static fn(string $label): string => __($label),
+            ProductFieldLayout::INDEX_WIDTH_OPTIONS,
+        );
+
+        $layouts = [
+            'index' => ['heading' => __('Index Table Columns'), 'help' => __('Changes the order of columns in the Index table. Turn fields on or off to show or hide their columns.'), 'icon' => 'table', 'order' => 'indexOrder', 'fields' => 'indexFields', 'sort' => false],
+            'filter' => ['heading' => __('Index Filter Fields'), 'help' => __('Changes the order of fields in the Index Filter. Turn fields on or off to show or hide their filters.'), 'icon' => 'filter', 'order' => 'filterOrder', 'fields' => 'filterFields', 'sort' => false],
+            'sort' => ['heading' => __('Index Sort Menu'), 'help' => __('Changes the order of options in the Index Filter sort menus. Turn options on or off to show or hide them.'), 'icon' => 'arrow-down-wide-short', 'order' => 'sortOrder', 'fields' => 'sortFields', 'sort' => true],
+            'edit' => ['heading' => __('Edit Form Fields'), 'help' => __('Changes the order of fields in the Edit Details form. Turn fields on or off to show or hide them; use Editable to allow or prevent editing.'), 'icon' => 'pen-to-square', 'order' => 'editOrder', 'fields' => 'editFields', 'sort' => false],
+            'quick_add' => ['heading' => __('Quick Add Form Fields'), 'help' => __('Changes the order of fields in the Quick Add form. Turn fields on or off to show or hide them.'), 'icon' => 'file-circle-plus', 'order' => 'quickAddOrder', 'fields' => 'quickAddFields', 'sort' => false],
+            'bulk_import' => ['heading' => __('Bulk Import Form Fields'), 'help' => __('Changes the order of shared fields in the Bulk Import form. Values entered in visible fields are applied to every imported work.'), 'icon' => 'layer-group', 'order' => 'bulkImportOrder', 'fields' => 'bulkImportFields', 'sort' => false],
+            'custom_quick_add' => ['heading' => __('Custom Quick Add Form Fields'), 'help' => __('Changes the order of fields in the Custom Quick Add form. Turn fields on or off to show or hide them.'), 'icon' => 'file-pen', 'order' => 'customQuickAddOrder', 'fields' => 'customQuickAddFields', 'sort' => false],
+        ];
+
+        foreach ($layouts as $layoutKey => $layoutConfig) {
+            $rows = $this->layoutRows($layoutConfig['order'], $layoutConfig['fields']);
+
+            foreach ($rows as $index => $row) {
+                $rows[$index]['help'] = $this->fieldLayoutHelp($layoutKey, $row['field']);
+            }
+
+            $layouts[$layoutKey]['rows'] = $rows;
+            $layouts[$layoutKey]['count'] = count($rows);
+        }
+
         return view('livewire.product-field-layout-settings', [
-            'indexWidthOptions' => ProductFieldLayout::INDEX_WIDTH_OPTIONS,
+            'layouts' => $layouts,
+            'indexWidthOptions' => $translatedWidthOptions,
         ]);
     }
 
@@ -144,11 +171,19 @@ class ProductFieldLayoutSettings extends Component
             return [];
         }
 
-        return collect($this->{$orderProperty})
-            ->map(fn(string $field): mixed => $this->{$fieldsProperty}[$field] ?? null)
-            ->filter(fn(mixed $row): bool => is_array($row))
-            ->values()
-            ->all();
+        $rows = [];
+        $fields = $this->{$fieldsProperty};
+
+        foreach ($this->{$orderProperty} as $field) {
+            $row = $fields[$field] ?? null;
+
+            if (is_array($row)) {
+                $row['field'] = $field;
+                $rows[] = $row;
+            }
+        }
+
+        return $rows;
     }
 
     public function fieldLayoutHelp(string $layout, string $field): ?string
@@ -320,9 +355,9 @@ class ProductFieldLayoutSettings extends Component
             }
 
             $order[] = $field->value;
+            unset($row['field']);
             $fields[$field->value] = [
                 ...$row,
-                'field' => $field->value,
                 'label' => $field === ProductField::Image
                     ? __('Cover Image')
                     : (string) ($row['label'] ?? $field->label()),
@@ -371,7 +406,6 @@ class ProductFieldLayoutSettings extends Component
 
             $order[] = $field->value;
             $fields[$field->value] = [
-                'field' => $field->value,
                 'label' => $field->label(),
                 'visible' => (bool) ($row['visible'] ?? false),
             ];
