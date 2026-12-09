@@ -11,6 +11,7 @@ use App\Models\Option;
 use DateTimeInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class PerformanceSmokeTest extends TestCase
@@ -638,12 +639,15 @@ class PerformanceSmokeTest extends TestCase
         ?callable $prepare = null,
     ): float {
         $prepare?->__invoke();
+        // Reset Livewire static state between requests to mirror real per-request PHP isolation.
+        Livewire::flushState();
         $request();
 
         $totalMs = 0.0;
 
         for ($index = 0; $index < $iterations; $index++) {
             $prepare?->__invoke();
+            Livewire::flushState();
             $startedAt = microtime(true);
             $request();
             $totalMs += (microtime(true) - $startedAt) * 1000;
