@@ -1597,4 +1597,32 @@ class LibraryTransferReviewTest extends TestCase
         );
         $this->assertDatabaseHas('genres', ['title' => 'Shared across locales']);
     }
+
+    public function test_switching_review_tabs_dispatches_scroll_event_matching_panel_aria_labelledby(): void
+    {
+        $run = LibraryTransferRun::create([
+            'direction' => 'import',
+            'status' => 'review',
+            'settings' => [],
+        ]);
+        $this->review()->item($run, 'works', 'new_works', 'RJ999001', null, [
+            'product_code' => 'RJ999001',
+            'titles' => ['ja' => 'New Title'],
+            'details' => ['series' => 'New Series'],
+        ]);
+        $this->review()->item($run, 'works', 'series', 'RJ999002', 'Old', 'New', ['title' => 'Work 2', 'field' => 'series']);
+        $this->review()->item($run, 'options', 'options', Option::INDEX_PER_PAGE, 100, 50);
+
+        Livewire::test(OptionsTransferRun::class, ['run' => $run])
+            ->assertSee('aria-labelledby="new-work-tab-titles"', false)
+            ->call('newWorkTab', 'series')
+            ->assertDispatched('transfer-scroll-tab', targetId: 'new-work-tab-series')
+            ->assertSee('aria-labelledby="new-work-tab-series"', false)
+            ->call('tab', 'works', 'series')
+            ->assertDispatched('transfer-scroll-tab', targetId: 'transfer-category-tab-works-series')
+            ->assertSee('aria-labelledby="transfer-category-tab-works-series"', false)
+            ->call('mainTab', 'options')
+            ->assertDispatched('transfer-scroll-tab', targetId: 'transfer-main-tab-options')
+            ->assertSee('aria-labelledby="transfer-main-tab-options"', false);
+    }
 }

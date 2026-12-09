@@ -117,6 +117,9 @@
         root.request?.abort();
         updateControls(root);
     });
+    document.addEventListener('transfer-scroll-tab', event => {
+        document.getElementById(event.detail.targetId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
     document.addEventListener('click', async event => {
         const downloadAll = event.target.closest('[data-transfer-downloads] [data-download-all]');
         if (downloadAll && !downloadAll.disabled) {

@@ -694,15 +694,18 @@ class OptionsTransferRun extends Component
         }
     }
 
-    private function scrollToActiveReviewTab(): void
+    private function activeReviewTabId(): string
     {
-        $targetId = match (true) {
+        return match (true) {
             $this->category === 'new_works' => 'new-work-tab-' . $this->newWorkCategory,
             in_array($this->section, ['options', 'user_css'], true) => 'transfer-main-tab-' . $this->section,
             default => 'transfer-category-tab-' . $this->section . '-' . $this->category,
         };
+    }
 
-        $this->js("document.getElementById('{$targetId}')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })");
+    private function scrollToActiveReviewTab(): void
+    {
+        $this->dispatch('transfer-scroll-tab', targetId: $this->activeReviewTabId());
     }
 
     /** @param list<string> $categories */
@@ -937,6 +940,7 @@ class OptionsTransferRun extends Component
             'tabDecisionOptions' => $reviewData['tabDecisionOptions'] ?? null,
             'mainTabs' => $this->mainTabs(),
             'activeMainTab' => $this->activeMainTabKey(),
+            'activeReviewTabId' => $this->activeReviewTabId(),
             'availableMainTabs' => $reviewData['availableMainTabs'] ?? [],
             'categories' => ImportReview::CATEGORIES,
             'newWorkCategories' => array_slice(ImportReview::CATEGORIES['works'], 1),

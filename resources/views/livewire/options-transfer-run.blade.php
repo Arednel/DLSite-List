@@ -222,7 +222,7 @@
                     </nav>
                 @endif
                 <section id="transfer-review-panel" class="refetch-tab-panel" role="tabpanel"
-                    aria-labelledby="{{ in_array($section, ['options', 'user_css'], true) ? 'transfer-main-tab-' . $section : ($category === 'new_works' ? 'new-work-tab-' . $newWorkCategory : 'transfer-category-tab-' . $section . '-' . $category) }}"
+                    aria-labelledby="{{ $activeReviewTabId }}"
                     wire:key="transfer-category-{{ $section }}-{{ $category }}">
                     <header class="refetch-tab-header">
                         <div>
