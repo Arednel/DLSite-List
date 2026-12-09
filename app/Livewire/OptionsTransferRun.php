@@ -695,6 +695,12 @@ class OptionsTransferRun extends Component
     /** @param list<string> $categories */
     private function newWorkCategoryCounts(LibraryTransferRun $run, array $categories): array
     {
+        $query = $run->items()
+            ->where('section', 'works')
+            ->where('category', 'new_works')
+            ->toBase();
+        $grammar = $query->getGrammar();
+
         $expressions = [];
         $bindings = [];
         foreach ($categories as $category) {
@@ -707,17 +713,13 @@ class OptionsTransferRun extends Component
             if ($category === 'titles') {
                 $conditions[] = 'error IS NOT NULL';
             }
-            $expressions[] = 'SUM(CASE WHEN (' . implode(' OR ', $conditions) . ") THEN 1 ELSE 0 END) AS {$category}";
+            $expressions[] = 'SUM(CASE WHEN (' . implode(' OR ', $conditions) . ') THEN 1 ELSE 0 END) AS ' . $grammar->wrap($category);
         }
 
-        $totals = $run->items()
-            ->where('section', 'works')
-            ->where('category', 'new_works')
-            ->selectRaw(implode(', ', $expressions), $bindings)
-            ->first();
+        $totals = $query->selectRaw(implode(', ', $expressions), $bindings)->first();
 
         return collect($categories)
-            ->mapWithKeys(fn(string $category): array => [$category => (int) $totals?->getAttribute($category)])
+            ->mapWithKeys(fn(string $category): array => [$category => (int) ($totals->{$category} ?? 0)])
             ->all();
     }
 
