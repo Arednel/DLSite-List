@@ -23,11 +23,12 @@ class TagAutocompleteSearch
             ->select(['id', 'title'])
             ->withCount('products')
             ->where(fn(Builder $builder) => $this->matcher->whereWordPrefixMatch($builder, 'genres.title', $query))
+            ->toBase()
             ->get()
-            ->map(fn(Genre $genre): array => [
-                'id' => $genre->getKey(),
-                'value' => $genre->title,
-                'label' => $genre->title,
+            ->map(fn(object $genre): array => [
+                'id' => (int) $genre->id,
+                'value' => (string) $genre->title,
+                'label' => (string) $genre->title,
                 'count' => (int) $genre->products_count,
                 'type' => 'tag',
             ])

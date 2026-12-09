@@ -19,12 +19,12 @@ class SeriesAutocompleteSearch
     public function search(string $query, AutocompleteOrder $order): Collection
     {
         return Product::query()
-            ->select(['series'])
             ->whereNotNull('series')
             ->where('series', '<>', '')
             ->where(fn(Builder $builder) => $this->matcher->whereWordPrefixMatch($builder, 'series', $query))
-            ->get()
-            ->countBy('series')
+            ->toBase()
+            ->pluck('series')
+            ->countBy()
             ->map(fn(int $count, string $series): array => [
                 'value' => $series,
                 'label' => $series,

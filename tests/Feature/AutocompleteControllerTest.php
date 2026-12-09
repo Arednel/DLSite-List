@@ -192,6 +192,28 @@ class AutocompleteControllerTest extends TestCase
             ->assertJsonPath('1.count', 3);
     }
 
+    public function test_series_suggestions_preserve_distinct_case_variants_and_long_queries(): void
+    {
+        $longSeries = str_repeat('a', 120) . ' Series';
+
+        Product::factory()->count(2)->create(['series' => 'Alpha Series']);
+        Product::factory()->create(['series' => 'alpha series']);
+        Product::factory()->create(['series' => $longSeries]);
+
+        $this->getJson('/autocomplete/series?q=alpha')
+            ->assertOk()
+            ->assertJsonCount(2)
+            ->assertJsonPath('0.value', 'Alpha Series')
+            ->assertJsonPath('0.count', 2)
+            ->assertJsonPath('1.value', 'alpha series')
+            ->assertJsonPath('1.count', 1);
+
+        $this->getJson('/autocomplete/series?q=' . rawurlencode($longSeries))
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.value', $longSeries);
+    }
+
     public function test_autocomplete_endpoints_reject_non_string_query_input_with_validation_error(): void
     {
         $this->getJson('/autocomplete/tags?q[]=office')
