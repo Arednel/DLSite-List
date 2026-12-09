@@ -572,6 +572,40 @@ class LibraryTransferLifecycleTest extends TestCase
             ->assertDontSee('data-transfer-upload', false);
     }
 
+    public function test_confirm_and_poll_clear_cached_progress_and_warning_state(): void
+    {
+        $run = LibraryTransferRun::create([
+            'direction' => 'import',
+            'status' => 'waiting_for_parts',
+            'stage' => 'Preparing transfer',
+            'settings' => [],
+            'warnings' => ['transfer.warning.old'],
+            'processed' => 0,
+            'total' => 2,
+        ]);
+
+        $view = Livewire::test(OptionsTransferRun::class, ['run' => $run]);
+        $component = $view->instance();
+
+        $this->assertSame(['transfer.warning.old'], $component->displayWarnings);
+        $this->assertSame('Waiting for ZIP files', $component->progressData['description']);
+
+        $run->update([
+            'warnings' => ['transfer.warning.updated'],
+            'processed' => 1,
+        ]);
+        $component->pollProgress();
+        $this->assertSame(['transfer.warning.updated'], $component->displayWarnings);
+        $this->assertSame(1, $component->progressData['processed']);
+
+        $component->ask('cancel');
+        $component->confirm($this->service());
+
+        $this->assertSame(LibraryTransferRunStatus::Cancelled, $component->run->status);
+        $this->assertSame('Preparing transfer', $component->progressData['description']);
+        $this->assertFalse($component->progressPolling);
+    }
+
     public function test_terminal_runs_and_new_generations_ignore_late_jobs_and_failures(): void
     {
         $run = $this->exported(['options']);

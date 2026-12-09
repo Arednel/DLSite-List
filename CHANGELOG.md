@@ -33,6 +33,7 @@ For existing manual installations:
 ### Fixed
 
 * Fixed malformed non-string autocomplete query parameters (such as `?q[]=`) causing a 500 error; they now return a 422 validation error.
+* Fixed stale cached progress and warning state after confirming a Library Transfer action or polling progress.
 
 ## 2.4.0 - 2026-11-21
 

@@ -162,7 +162,7 @@ class OptionsTransferRun extends Component
 
     public function pollProgress(): void
     {
-        unset($this->run, $this->progressPolling, $this->progressData, $this->progressPercent);
+        $this->clearComputedState();
         $run = $this->run;
         if ($run->direction === LibraryTransferDirection::Import) {
             $this->dispatch('transfer-status', runId: $run->id, status: $run->status->value, accepting: $run->acceptsNewParts());
@@ -334,13 +334,7 @@ class OptionsTransferRun extends Component
                 : null;
             $this->confirmationSection = null;
             $this->confirmationCategory = null;
-            unset(
-                $this->run,
-                $this->progressPolling,
-                $this->progressPercent,
-                $this->partData,
-                $this->reviewData,
-            );
+            $this->clearComputedState();
             if ($action === LibraryTransferAction::Cancel) {
                 $this->dispatch('transfer-cancelled', runId: $this->runId);
             }
@@ -350,6 +344,19 @@ class OptionsTransferRun extends Component
         } catch (Throwable $exception) {
             $this->addError('transfer', TransferMessage::diagnostic($exception->getMessage() ?: 'transfer.busy'));
         }
+    }
+
+    private function clearComputedState(): void
+    {
+        unset(
+            $this->run,
+            $this->progressPolling,
+            $this->progressData,
+            $this->displayWarnings,
+            $this->progressPercent,
+            $this->partData,
+            $this->reviewData,
+        );
     }
 
     public function resetConfirmDelaySeconds(): int
