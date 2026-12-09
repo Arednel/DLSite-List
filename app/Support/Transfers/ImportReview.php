@@ -249,13 +249,17 @@ final class ImportReview
             foreach (['titles' => 'title', 'descriptions' => 'description'] as $category => $attribute) {
                 foreach ($record[$category] ?? [] as $locale => $value) {
                     $language = DlsiteLanguage::from($locale);
+                    $baseline = $current[$category][$locale] ?? null;
+                    if ($language !== DlsiteLanguage::Japanese && blank($baseline) && blank($value)) {
+                        continue;
+                    }
                     $field = LocalizedMetadataField::format($language, $attribute);
                     $this->item(
                         $run,
                         $section,
                         $category,
                         $product->id,
-                        $current[$category][$locale] ?? null,
+                        $baseline,
                         $value,
                         [...$metadata, 'field' => $field],
                     );
@@ -286,12 +290,16 @@ final class ImportReview
             }
             $fetchedTags = Arr::only($record['tags'] ?? [], DlsiteLanguage::values());
             foreach ($fetchedTags as $locale => $tags) {
+                $baseline = $current['tags'][$locale] ?? [];
+                if ($locale !== DlsiteLanguage::Japanese->value && $baseline === [] && $tags === []) {
+                    continue;
+                }
                 $this->item(
                     $run,
                     $section,
                     'tags',
                     $product->id,
-                    $current['tags'][$locale] ?? [],
+                    $baseline,
                     $tags,
                     [...$metadata, 'domain' => 'tags', 'bucket' => $locale],
                 );

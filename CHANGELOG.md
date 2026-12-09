@@ -19,6 +19,7 @@ For existing manual installations:
 
 * Removed the `requests` and `pillow` Python dependencies.
 * Enabled GD WebP support (`--with-webp`) in the Docker image.
+* Updated Library Import Review to omit non-Japanese titles, descriptions, and fetched tags when both current and imported values are empty.
 
 ### Performance
 

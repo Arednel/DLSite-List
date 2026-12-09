@@ -1625,4 +1625,136 @@ class LibraryTransferReviewTest extends TestCase
             ->assertDispatched('transfer-scroll-tab', targetId: 'transfer-main-tab-options')
             ->assertSee('aria-labelledby="transfer-main-tab-options"', false);
     }
+
+    public function test_import_review_omits_empty_non_japanese_localized_metadata_regardless_of_fetch_languages(): void
+    {
+        Option::setDlsiteMetadataFetchLanguages([DlsiteLanguage::English]);
+
+        $product = Product::factory()
+            ->withTitles('Stored JP title', 'Stored EN title')
+            ->withEnglishDescription(null)
+            ->create(['description' => null]);
+        $product->localizations()->create([
+            'locale' => DlsiteLanguage::German->value,
+            'title' => 'Stored DE title',
+            'description' => 'Stored DE description',
+        ]);
+        app(ProductGenreSync::class)->sync($product, [
+            DlsiteLanguage::English->value => Genre::resolveIdsFromTitles(['Stored EN tag']),
+            DlsiteLanguage::German->value => Genre::resolveIdsFromTitles(['Stored DE tag']),
+        ], []);
+
+        $existingRecord = app(LibraryData::class)->work($product);
+        $existingRecord['titles'][DlsiteLanguage::German->value] = null;
+        $existingRecord['descriptions'][DlsiteLanguage::German->value] = null;
+        $existingRecord['titles'][DlsiteLanguage::TraditionalChinese->value] = 'Imported ZH_TW title';
+        $existingRecord['descriptions'][DlsiteLanguage::TraditionalChinese->value] = '0';
+        $existingRecord['tags'][DlsiteLanguage::German->value] = [];
+        $existingRecord['tags'][DlsiteLanguage::TraditionalChinese->value] = ['0'];
+
+        $newWorkRecord = $existingRecord;
+        $newWorkRecord['product_code'] = 'RJ999999';
+        $newWorkRecord['titles'][DlsiteLanguage::Japanese->value] = 'New JP title';
+        $newWorkRecord['titles'][DlsiteLanguage::English->value] = 'New EN title';
+        $newWorkRecord['titles'][DlsiteLanguage::German->value] = null;
+        $newWorkRecord['descriptions'][DlsiteLanguage::Japanese->value] = null;
+        $newWorkRecord['descriptions'][DlsiteLanguage::English->value] = null;
+        $newWorkRecord['descriptions'][DlsiteLanguage::TraditionalChinese->value] = 'New ZH_TW description';
+        $newWorkRecord['tags'][DlsiteLanguage::Japanese->value] = [];
+        $newWorkRecord['tags'][DlsiteLanguage::English->value] = ['New EN tag'];
+        $newWorkRecord['tags'][DlsiteLanguage::TraditionalChinese->value] = ['New ZH_TW tag'];
+        $newWorkRecord['tags'][DlsiteLanguage::German->value] = [];
+
+        $run = LibraryTransferRun::create([
+            'direction' => 'import',
+            'status' => 'review',
+            'settings' => [],
+        ]);
+        $this->review()->stage($run, 'works', $existingRecord, []);
+        $this->review()->stage($run, 'works', $newWorkRecord, []);
+
+        $titleFields = $run->items()
+            ->where('section', 'works')
+            ->where('category', 'titles')
+            ->where('entity_key', $product->id)
+            ->get()
+            ->map(fn(LibraryImportItem $item): string => (string) ($item->metadata['field'] ?? ''))
+            ->all();
+        $descriptionFields = $run->items()
+            ->where('section', 'works')
+            ->where('category', 'descriptions')
+            ->where('entity_key', $product->id)
+            ->get()
+            ->map(fn(LibraryImportItem $item): string => (string) ($item->metadata['field'] ?? ''))
+            ->all();
+        $tagBuckets = $run->items()
+            ->where('section', 'works')
+            ->where('category', 'tags')
+            ->where('entity_key', $product->id)
+            ->get()
+            ->map(fn(LibraryImportItem $item): string => (string) ($item->metadata['bucket'] ?? ''))
+            ->all();
+
+        $this->assertEqualsCanonicalizing([
+            'work_name',
+            'localization:en:title',
+            'localization:zh_TW:title',
+            'localization:de:title',
+        ], $titleFields);
+        $this->assertEqualsCanonicalizing([
+            'description',
+            'localization:zh_TW:description',
+            'localization:de:description',
+        ], $descriptionFields);
+        $this->assertEqualsCanonicalizing([
+            'ja',
+            'en',
+            'zh_TW',
+            'de',
+        ], $tagBuckets);
+
+        $newWorkItem = $run->items()
+            ->where('section', 'works')
+            ->where('category', 'new_works')
+            ->where('entity_key', 'RJ999999')
+            ->firstOrFail();
+
+        $this->assertSame(
+            ['ja', 'en', 'zh_TW'],
+            array_column($newWorkItem->incoming_preview['new_work']['titles'], 'key'),
+        );
+        $this->assertSame(
+            ['ja', 'zh_TW'],
+            array_column($newWorkItem->incoming_preview['new_work']['descriptions'], 'key'),
+        );
+        $this->assertEqualsCanonicalizing(
+            ['Japanese', 'English', 'Traditional Chinese'],
+            array_keys($newWorkItem->incoming_preview['new_work']['tags'][0]['preview']['value']),
+        );
+
+        Livewire::test(OptionsTransferRun::class, ['run' => $run])
+            ->call('tab', 'works', 'titles')
+            ->assertSee('Japanese Title')
+            ->assertSee('English')
+            ->assertSee('Traditional Chinese')
+            ->assertSee('German')
+            ->assertDontSee('Korean')
+            ->assertDontSee('French')
+            ->assertDontSee('Vietnamese')
+            ->call('tab', 'works', 'descriptions')
+            ->assertSee('Japanese Description')
+            ->assertSee('Traditional Chinese')
+            ->assertSee('German')
+            ->assertDontSee('English')
+            ->assertDontSee('Korean')
+            ->assertDontSee('Vietnamese')
+            ->call('tab', 'works', 'tags')
+            ->assertSee('Japanese')
+            ->assertSee('English')
+            ->assertSee('Traditional Chinese')
+            ->assertSee('German')
+            ->assertDontSee('Korean')
+            ->assertDontSee('French')
+            ->assertDontSee('Vietnamese');
+    }
 }

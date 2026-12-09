@@ -130,7 +130,13 @@ final class ImportValue
 
         $values = [];
         if (in_array($category, ['titles', 'descriptions'], true)) {
-            $values = is_array($record[$category] ?? null) ? $record[$category] : [];
+            $values = is_array($record[$category] ?? null)
+                ? array_filter(
+                    $record[$category],
+                    static fn(mixed $value, int|string $locale): bool => $locale === DlsiteLanguage::Japanese->value || ! blank($value),
+                    ARRAY_FILTER_USE_BOTH,
+                )
+                : [];
         } elseif ($category === 'dlsite_rating') {
             $values = is_array($record['details'] ?? null)
                 ? Arr::only($record['details'], DLSiteRating::ATTRIBUTE_KEYS)
@@ -146,7 +152,11 @@ final class ImportValue
             }
         } elseif ($category === 'tags') {
             $tags = is_array($record['tags'] ?? null)
-                ? Arr::only($record['tags'], DlsiteLanguage::values())
+                ? array_filter(
+                    Arr::only($record['tags'], DlsiteLanguage::values()),
+                    static fn(mixed $bucket, int|string $locale): bool => $locale === DlsiteLanguage::Japanese->value || ($bucket !== [] && $bucket !== null),
+                    ARRAY_FILTER_USE_BOTH,
+                )
                 : [];
             if ($tags !== []) {
                 $values['tags'] = $tags;
