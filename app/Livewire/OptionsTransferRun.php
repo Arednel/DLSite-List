@@ -422,7 +422,9 @@ class OptionsTransferRun extends Component
                 ->paginate(self::REVIEW_PAGE_SIZE, $columns);
             $items = $pagination->getCollection();
         }
-        $itemLabels = $items
+        $itemLabels = $groupLocalizedItems
+            ? []
+            : $items
             ->mapWithKeys(fn(LibraryImportItem $item): array => [$item->id => $this->reviewItemLabel($item)])
             ->all();
         $labels = collect(array_keys($categories))
@@ -432,7 +434,8 @@ class OptionsTransferRun extends Component
             ->unique()
             ->mapWithKeys(fn(string $key): array => [$key => ImportValue::label($key)])
             ->all();
-        $newWorkChanges = $items
+        $newWorkChanges = $this->category === 'new_works'
+            ? $items
             ->mapWithKeys(function (LibraryImportItem $item): array {
                 $changes = array_map(
                     fn(array $change): array => [
@@ -444,8 +447,11 @@ class OptionsTransferRun extends Component
 
                 return [$item->id => $changes];
             })
-            ->all();
-        $previews = $items
+            ->all()
+            : [];
+        $previews = $this->category === 'new_works'
+            ? []
+            : $items
             ->mapWithKeys(function (LibraryImportItem $item): array {
                 $field = $item->category === 'dlsite_rating'
                     ? 'dlsite_rating'
