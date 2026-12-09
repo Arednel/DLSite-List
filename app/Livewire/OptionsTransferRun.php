@@ -66,6 +66,13 @@ class OptionsTransferRun extends Component
     #[Locked]
     public string $initialLocale;
 
+    private LibraryTransferService $transferService;
+
+    public function boot(LibraryTransferService $transferService): void
+    {
+        $this->transferService = $transferService;
+    }
+
     public function mount(LibraryTransferRun $run): void
     {
         $this->runId = $run->id;
@@ -106,7 +113,7 @@ class OptionsTransferRun extends Component
             'works' => [
                 'label' => __('Works'),
                 'section' => 'works',
-                'categories' => array_values(array_diff(ImportReview::CATEGORIES['works'], ['new_works'])),
+                'categories' => ImportReview::WORK_DETAIL_CATEGORIES,
             ],
             'tag-library' => [
                 'label' => __('Tag Library'),
@@ -263,7 +270,7 @@ class OptionsTransferRun extends Component
 
     public function newWorkTab(string $category): void
     {
-        abort_unless(in_array($category, array_slice(ImportReview::CATEGORIES['works'], 1), true), 422);
+        abort_unless(in_array($category, ImportReview::WORK_DETAIL_CATEGORIES, true), 422);
         $this->newWorkCategory = $category;
         $this->resetPage();
         unset($this->reviewData);
@@ -485,7 +492,7 @@ class OptionsTransferRun extends Component
             : [];
 
         $newWorkCounts = $this->category === 'new_works'
-            ? $this->newWorkCategoryCounts($run, array_slice($categories['works'], 1))
+            ? $this->newWorkCategoryCounts($run, ImportReview::WORK_DETAIL_CATEGORIES)
             : [];
         $decisionOptions = ['ignore' => 'Ignore', 'overwrite' => 'Overwrite', 'merge' => 'Merge'];
         $decisionLoading = [
@@ -813,11 +820,9 @@ class OptionsTransferRun extends Component
                 || $allParts->contains(fn($part): bool => $part->status === LibraryTransferPartStatus::Invalid && $part->candidate === null)
                 || $allParts->count() < array_sum($expected));
 
-        $service = app(LibraryTransferService::class);
-
         return compact('partCounts', 'expected', 'downloadParts', 'partSlots', 'needsParts') + [
-            'dataReady' => $run->status === LibraryTransferRunStatus::WaitingForParts && $service->dataReady($run),
-            'uploadMaxBytes' => $needsParts ? $service->uploadLimitBytes() : null,
+            'dataReady' => $run->status === LibraryTransferRunStatus::WaitingForParts && $this->transferService->dataReady($run),
+            'uploadMaxBytes' => $needsParts ? $this->transferService->uploadLimitBytes() : null,
         ];
     }
 
@@ -826,20 +831,24 @@ class OptionsTransferRun extends Component
      */
     private function confirmationAction(LibraryTransferRun $run): array
     {
-        return match ($this->confirmation) {
-            'cleanup' => [
+        $action = $this->confirmation !== null
+            ? LibraryTransferAction::tryFrom($this->confirmation)
+            : null;
+
+        return match ($action) {
+            LibraryTransferAction::Cleanup => [
                 'confirmation' => 'Remove this transfer history, archives and staged files? Saved library data is retained.',
                 'loading' => 'Cleaning up transfer...',
             ],
-            'without_images' => [
+            LibraryTransferAction::WithoutImages => [
                 'confirmation' => 'Continue with data only? All images will be excluded from this import, including uploaded image parts.',
                 'loading' => 'Continuing without images...',
             ],
-            'continue_export' => [
+            LibraryTransferAction::ContinueExport => [
                 'confirmation' => trans_choice('Build :count individual ZIP files?', $run->total, ['count' => $run->total]),
                 'loading' => 'Preparing export...',
             ],
-            'apply' => $this->confirmationSection === null
+            LibraryTransferAction::Apply => $this->confirmationSection === null
                 ? [
                     'confirmation' => 'Apply choices for every unresolved tab?',
                     'loading' => 'Applying all tabs...',
@@ -848,21 +857,21 @@ class OptionsTransferRun extends Component
                     'confirmation' => 'Apply and resolve this tab?',
                     'loading' => 'Applying tab...',
                 ],
-            'retry' => [
+            LibraryTransferAction::Retry => [
                 'confirmation' => 'Retry the interrupted background operation from its saved checkpoint?',
                 'loading' => 'Retrying transfer...',
             ],
-            'refresh' => [
+            LibraryTransferAction::Refresh => [
                 'confirmation' => 'Refresh failed/conflicting changes against current local data and reset their choices to Ignore?',
                 'loading' => 'Refreshing conflicts...',
             ],
-            'cancel' => [
+            LibraryTransferAction::Cancel => [
                 'confirmation' => $run->direction->isImport()
                     ? 'Cancel this Import? Already applied changes are retained.'
                     : 'Cancel this Export? Already applied changes are retained.',
                 'loading' => 'Cancelling transfer...',
             ],
-            default => [
+            null => [
                 'confirmation' => '',
                 'loading' => null,
             ],
@@ -920,6 +929,7 @@ class OptionsTransferRun extends Component
         $run = $this->run;
         $partData = $this->partData;
         $reviewData = $this->reviewData;
+        $section = $reviewData['section'] ?? $this->section;
 
         return view('livewire.options-transfer-run', [
             'run' => $run,
@@ -939,7 +949,7 @@ class OptionsTransferRun extends Component
             'newWorkCounts' => $reviewData['newWorkCounts'] ?? [],
             'previews' => $reviewData['previews'] ?? null,
             'reviewGroups' => $reviewData['reviewGroups'] ?? [],
-            'section' => $reviewData['section'] ?? $this->section,
+            'section' => $section,
             'category' => $reviewData['category'] ?? $this->category,
             'decisionOptions' => $reviewData['decisionOptions'] ?? null,
             'decisionLoading' => $reviewData['decisionLoading'] ?? [],
@@ -949,8 +959,10 @@ class OptionsTransferRun extends Component
             'activeMainTab' => $this->activeMainTabKey(),
             'activeReviewTabId' => $this->activeReviewTabId(),
             'availableMainTabs' => $reviewData['availableMainTabs'] ?? [],
-            'categories' => ImportReview::CATEGORIES,
-            'newWorkCategories' => array_slice(ImportReview::CATEGORIES['works'], 1),
+            'categoryTabs' => $section === 'works'
+                ? ImportReview::WORK_DETAIL_CATEGORIES
+                : (ImportReview::CATEGORIES[$section] ?? []),
+            'newWorkCategories' => ImportReview::WORK_DETAIL_CATEGORIES,
             'reviewable' => $run->reviewable(),
             'confirmationAction' => $this->confirmationAction($run),
         ])->withErrors($this->displayErrors($run));

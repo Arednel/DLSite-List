@@ -206,7 +206,7 @@
                     </nav>
                 @elseif (!in_array($section, ['options', 'user_css'], true))
                     <nav class="refetch-tabs" role="tablist" aria-label="{{ __('Review categories') }}">
-                        @foreach ($section === 'works' ? array_values(array_diff($categories[$section], ['new_works'])) : $categories[$section] as $tab)
+                        @foreach ($categoryTabs as $tab)
                             @if (isset($counts[$section . '.' . $tab]))
                                 <button id="transfer-category-tab-{{ $section }}-{{ $tab }}"
                                     type="button" role="tab" aria-controls="transfer-review-panel"
