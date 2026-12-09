@@ -6,6 +6,7 @@ use App\Models\Option;
 use App\Models\Product;
 use App\Support\Refetch\RefetchService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class OptionsGeneralTest extends TestCase
@@ -124,5 +125,48 @@ class OptionsGeneralTest extends TestCase
             ->assertSee('Downloads the current cover and sample images for every selected work')
             ->assertSee('href="' . route('options.refetch.show', $latestRun) . '"', false)
             ->assertDontSee('href="' . route('options.refetch.show', $olderRun) . '"', false);
+    }
+
+    public function test_options_tabs_preload_options_in_a_single_query(): void
+    {
+        foreach (['general', 'display', 'authentication', 'refetch', 'transfers', 'bulk-imports'] as $tab) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->get('/options?tab=' . $tab)->assertOk();
+            $optionQueries = collect(DB::getQueryLog())
+                ->pluck('query')
+                ->filter(static fn(string $query): bool => str_contains(strtolower($query), 'options'))
+                ->values();
+            DB::disableQueryLog();
+
+            $this->assertCount(1, $optionQueries, "Tab {$tab} ran unexpected options queries: " . $optionQueries->implode('; '));
+        }
+    }
+
+    public function test_preloaded_options_invalidate_on_writes_and_clear_after_callback(): void
+    {
+        Option::setIndexPerPage(50);
+
+        Option::withPreloadedValues(function (): void {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->assertSame(50, Option::indexPerPage());
+            $this->assertSame(Option::DEFAULT_DLSITE_IMAGE_DOWNLOAD_CONCURRENCY, Option::dlsiteImageDownloadConcurrency());
+            $cachedQueries = DB::getQueryLog();
+            DB::disableQueryLog();
+
+            $this->assertCount(0, $cachedQueries);
+
+            Option::withPreloadedValues(function (): void {
+                Option::setIndexPerPage(25);
+            });
+            $this->assertSame(25, Option::indexPerPage());
+
+            Option::resetIndexPerPageToDefault();
+            $this->assertSame(Option::DEFAULT_INDEX_PER_PAGE, Option::indexPerPage());
+        });
+
+        Option::query()->updateOrCreate(['key' => Option::INDEX_PER_PAGE], ['value' => '75']);
+        $this->assertSame(75, Option::indexPerPage());
     }
 }

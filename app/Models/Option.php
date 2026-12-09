@@ -16,6 +16,7 @@ use App\Support\ProductIndexSettings;
 use App\Support\UserStylesheetPromotion;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -270,7 +271,38 @@ class Option extends Model
         'value',
     ];
 
+    /** @var array<string, ?string> */
     private static array $lockedReadValues = [];
+
+    /** @var array<string, ?string>|null */
+    private static ?array $preloadedValues = null;
+
+    protected static function booted(): void
+    {
+        static::saved(static function (): void {
+            self::$preloadedValues = null;
+        });
+
+        static::deleted(static function (): void {
+            self::$preloadedValues = null;
+        });
+    }
+
+    /** Preload all option rows once for the duration of the callback (e.g. a single HTTP request). */
+    public static function withPreloadedValues(Closure $callback): mixed
+    {
+        if (self::$preloadedValues !== null) {
+            return $callback();
+        }
+
+        self::$preloadedValues = self::query()->toBase()->pluck('value', 'key')->all();
+
+        try {
+            return $callback();
+        } finally {
+            self::$preloadedValues = null;
+        }
+    }
 
     /** Reuse typed getters with the actual locking-read value, not a MySQL snapshot read. */
     public static function withLockedValue(string $key, Closure $callback): mixed
@@ -373,13 +405,11 @@ class Option extends Model
 
     public static function effectiveDlsiteMetadataLanguage(): DlsiteLanguage
     {
-        $values = self::query()
-            ->whereIn('key', [
-                self::UI_LANGUAGE,
-                self::DLSITE_METADATA_LANGUAGE_FOLLOWS_UI,
-                self::DLSITE_METADATA_LANGUAGE,
-            ])
-            ->pluck('value', 'key');
+        $values = self::valuesFor([
+            self::UI_LANGUAGE,
+            self::DLSITE_METADATA_LANGUAGE_FOLLOWS_UI,
+            self::DLSITE_METADATA_LANGUAGE,
+        ]);
 
         return self::effectiveDlsiteMetadataLanguageFromValues(
             $values->get(self::DLSITE_METADATA_LANGUAGE_FOLLOWS_UI),
@@ -395,14 +425,12 @@ class Option extends Model
      */
     public static function effectiveDlsiteMetadataFetchLanguages(): array
     {
-        $values = self::query()
-            ->whereIn('key', [
-                self::UI_LANGUAGE,
-                self::DLSITE_METADATA_LANGUAGE_FOLLOWS_UI,
-                self::DLSITE_METADATA_LANGUAGE,
-                self::DLSITE_METADATA_FETCH_LANGUAGES,
-            ])
-            ->pluck('value', 'key');
+        $values = self::valuesFor([
+            self::UI_LANGUAGE,
+            self::DLSITE_METADATA_LANGUAGE_FOLLOWS_UI,
+            self::DLSITE_METADATA_LANGUAGE,
+            self::DLSITE_METADATA_FETCH_LANGUAGES,
+        ]);
 
         return self::effectiveDlsiteMetadataFetchLanguagesFromValues(
             $values->get(self::DLSITE_METADATA_LANGUAGE_FOLLOWS_UI),
@@ -515,10 +543,7 @@ class Option extends Model
 
     public static function setIndexPerPage(int|string $value): void
     {
-        self::query()->updateOrCreate(
-            ['key' => self::INDEX_PER_PAGE],
-            ['value' => (string) self::normalizeIndexPerPage($value)],
-        );
+        self::setValue(self::INDEX_PER_PAGE, (string) self::normalizeIndexPerPage($value));
     }
 
     public static function resetIndexPerPageToDefault(): void
@@ -1054,29 +1079,27 @@ class Option extends Model
 
     public static function productIndexSettings(): ProductIndexSettings
     {
-        $values = self::query()
-            ->whereIn('key', [
-                self::INDEX_PER_PAGE,
-                self::INDEX_SEARCH_HIDDEN_DESCRIPTIONS_ENABLED,
-                self::RATING_SCALE,
-                self::RATING_VISUAL_STYLE,
-                self::INDEX_IMAGE_VIEWER_ENABLED,
-                self::OPTIONAL_PRODUCT_STATUSES,
-                self::INDEX_FIELD_LAYOUT,
-                self::FILTER_FIELD_LAYOUT,
-                self::INDEX_SORT_FIELD_LAYOUT,
-                self::INDEX_CONTENT_OVERFLOW,
-                self::TAG_LIBRARY_INDEX_GROUP_ORDERING_ENABLED,
-                self::TAG_COLOR_SURFACES,
-                self::PRODUCT_FORM_MODAL_ENABLED,
-                self::PRODUCT_FORM_MODAL_COMPLETION_ACTION,
-                self::DLSITE_AGE_APPROPRIATE_LINKS_ENABLED,
-                self::DLSITE_ANNOUNCE_LINKS_ENABLED,
-                self::UI_LANGUAGE,
-                self::DLSITE_METADATA_LANGUAGE_FOLLOWS_UI,
-                self::DLSITE_METADATA_LANGUAGE,
-            ])
-            ->pluck('value', 'key');
+        $values = self::valuesFor([
+            self::INDEX_PER_PAGE,
+            self::INDEX_SEARCH_HIDDEN_DESCRIPTIONS_ENABLED,
+            self::RATING_SCALE,
+            self::RATING_VISUAL_STYLE,
+            self::INDEX_IMAGE_VIEWER_ENABLED,
+            self::OPTIONAL_PRODUCT_STATUSES,
+            self::INDEX_FIELD_LAYOUT,
+            self::FILTER_FIELD_LAYOUT,
+            self::INDEX_SORT_FIELD_LAYOUT,
+            self::INDEX_CONTENT_OVERFLOW,
+            self::TAG_LIBRARY_INDEX_GROUP_ORDERING_ENABLED,
+            self::TAG_COLOR_SURFACES,
+            self::PRODUCT_FORM_MODAL_ENABLED,
+            self::PRODUCT_FORM_MODAL_COMPLETION_ACTION,
+            self::DLSITE_AGE_APPROPRIATE_LINKS_ENABLED,
+            self::DLSITE_ANNOUNCE_LINKS_ENABLED,
+            self::UI_LANGUAGE,
+            self::DLSITE_METADATA_LANGUAGE_FOLLOWS_UI,
+            self::DLSITE_METADATA_LANGUAGE,
+        ]);
 
         $metadataLanguage = self::effectiveDlsiteMetadataLanguageFromValues(
             $values->get(self::DLSITE_METADATA_LANGUAGE_FOLLOWS_UI),
@@ -1339,11 +1362,32 @@ class Option extends Model
             return self::$lockedReadValues[$key];
         }
 
+        if (self::$preloadedValues !== null) {
+            return self::$preloadedValues[$key] ?? null;
+        }
+
         return self::query()->where('key', $key)->value('value');
+    }
+
+    /**
+     * @param  list<string>  $keys
+     * @return Collection<string, ?string>
+     */
+    private static function valuesFor(array $keys): Collection
+    {
+        if (self::$preloadedValues !== null && self::$lockedReadValues === []) {
+            return collect(array_intersect_key(self::$preloadedValues, array_flip($keys)));
+        }
+
+        return self::query()
+            ->whereIn('key', $keys)
+            ->toBase()
+            ->pluck('value', 'key');
     }
 
     private static function setValue(string $key, ?string $value): void
     {
+        self::$preloadedValues = null;
         self::query()->updateOrCreate(
             ['key' => $key],
             ['value' => $value],
@@ -1353,6 +1397,7 @@ class Option extends Model
 
     private static function forget(string ...$keys): void
     {
+        self::$preloadedValues = null;
         self::query()->whereIn('key', $keys)->delete();
         self::regenerateStylesheetAfterCommit($keys);
     }

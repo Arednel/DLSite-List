@@ -12,8 +12,10 @@ class SetUiLocale
 {
     public function handle(Request $request, Closure $next): Response
     {
-        App::setLocale(Option::uiLanguage()->value);
+        return Option::withPreloadedValues(function () use ($request, $next): Response {
+            App::setLocale(Option::uiLanguage()->value);
 
-        return $next($request);
+            return $next($request);
+        });
     }
 }

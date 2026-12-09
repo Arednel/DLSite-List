@@ -30,6 +30,7 @@ For existing manual installations:
 * Improved Library Transfer review and error loading performance by skipping Eloquent model hydration on aggregate and read-only item queries.
 * Improved Library Import Review page rendering by skipping unused preview, label, and new-work change calculations for inactive tab modes.
 * Improved `Options -> Display` rendering performance by inlining switch markup in Field Layouts, preparing layout rows in `render()`, and removing redundant field keys from Livewire state.
+* Improved page-load performance across Options and other web pages by preloading `options` values once per HTTP request instead of issuing separate per-option queries.
 
 ### Fixed
 
